@@ -8,21 +8,31 @@
         .Distinct()
         .OrderBy(b => b.BrigadeName)
         .ToList();
+
+    var currentUrl = Context.Request.Path.ToString() + Context.Request.QueryString.ToString();
+    var today = DateTime.Today.ToString("yyyy-MM-dd");
+    var canEnterProgress = Model.StatusCode == 1 || Model.StatusCode == 2; // Approved / InProgress
+    var canHandover = Model.StatusCode == 2; // InProgress
 }
 
 <div class="container-fluid mt-4">
     <div class="row mb-3">
-        <div class="col-md-8">
+        <div class="col-md-7">
             <h1>📊 Сводный план производства</h1>
             @if (Model != null)
             {
-                <p class="text-muted">
+                <p class="text-muted mb-1">
                     План #@Model.Id · @Model.PeriodStart.ToString("dd.MM.yyyy") – @Model.PeriodEnd.ToString("dd.MM.yyyy") ·
-                    Статус: @Model.Status
+                    Статус: <strong>@Model.Status</strong>
                 </p>
             }
+            <div class="d-flex align-items-center gap-2 mt-2">
+                <label for="workDate" class="form-label mb-0 small text-muted">Дата выработки:</label>
+                <input type="date" id="workDate" class="form-control form-control-sm" style="width: 160px;" value="@today" />
+                <span class="text-muted small">Выберите дату и вносите выработку нарастающим итогом.</span>
+            </div>
         </div>
-        <div class="col-md-4 text-end">
+        <div class="col-md-5 text-end">
             <a asp-action="Index" class="btn btn-secondary">Назад к планам</a>
             <a asp-action="Workload" class="btn btn-info">Трудоёмкость</a>
         </div>
@@ -43,6 +53,15 @@
         </div>
     }
 
+    @if (Model != null && (Model.StatusCode == 0 || Model.StatusCode == 3))
+    {
+        <div class="alert alert-info">
+            @(Model.StatusCode == 0
+                ? "План ещё не утверждён. Утвердите и переведите его в работу, чтобы вносить выработку и сдавать детали на склад."
+                : "План закрыт — внесение выработки и сдача на склад недоступны.")
+        </div>
+    }
+
     @if (Model == null || Model.Items.Count == 0)
     {
         <div class="alert alert-info">В плане нет позиций.</div>
@@ -50,7 +69,7 @@
     else
     {
         <div class="table-responsive">
-            <table class="table table-bordered table-sm" style="font-size: 0.85rem;">
+            <table class="table table-bordered table-sm align-middle" style="font-size: 0.85rem;">
                 <thead class="table-dark">
                     <tr>
                         <th rowspan="2" style="vertical-align: middle; min-width: 220px;">Деталь</th>
@@ -79,10 +98,36 @@
                     @foreach (var item in Model.Items)
                     {
                         <tr>
-                            <td>@item.PartName</td>
+                            <td>
+                                @item.PartName
+                                <div class="small text-muted">@item.ChapterName</div>
+                            </td>
                             <td class="text-center">@item.Quantity</td>
-                            <td class="text-center">0</td>
-                            <td class="text-center">@item.Quantity</td>
+                            <td class="text-center" style="min-width: 110px;">
+                                <div class="fw-bold">@item.HandedOverQuantity</div>
+                                @if (canHandover)
+                                {
+                                    <form id="ho-@item.Id" method="post" asp-action="Handover"
+                                          data-handover-form
+                                          data-plan-qty="@item.Quantity"
+                                          data-handed="@item.HandedOverQuantity">
+                                        @Html.AntiForgeryToken()
+                                        <input type="hidden" name="planId" value="@Model.Id" />
+                                        <input type="hidden" name="itemId" value="@item.Id" />
+                                        <input type="hidden" name="returnUrl" value="@currentUrl" />
+                                    </form>
+                                    <div class="d-flex justify-content-center gap-1 mt-1">
+                                        <input type="number" name="quantity" form="ho-@item.Id"
+                                               step="1" min="1" placeholder="шт"
+                                               class="form-control form-control-sm text-center" style="width:58px;" />
+                                        <button type="submit" form="ho-@item.Id" class="btn btn-sm btn-primary"
+                                                title="Сдать на склад">✓</button>
+                                    </div>
+                                }
+                            </td>
+                            <td class="text-center @(item.Quantity - item.HandedOverQuantity < 0 ? "text-success" : "")">
+                                @(item.Quantity - item.HandedOverQuantity)
+                            </td>
                             @foreach (var b in brigades)
                             {
                                 var op = item.PlannedOperations.FirstOrDefault(o => o.BrigadeId == b.BrigadeId);
@@ -92,59 +137,65 @@
                                 }
                                 else
                                 {
-                                    var norm = item.Quantity > 0 ? op.PlannedHours / item.Quantity : 0;
-                                    var planQty = item.Quantity;
-                                    var planHours = op.PlannedHours;
+                                    var norm = op.PlannedQuantity > 0 ? op.PlannedHours / op.PlannedQuantity : 0;
+                                    var isSkipped = op.StatusCode == 3;
                                     var isCompleted = op.StatusCode == 2;
-                                    var isOpen = op.StatusCode == 0 || op.StatusCode == 1;
-                                    var factQty = isCompleted ? (op.ActualQuantity ?? item.Quantity) : 0;
+                                    var isOpen = canEnterProgress && !isSkipped && !isCompleted;
+                                    var factQty = op.ActualQuantity ?? 0;
                                     var factHours = op.ActualHours ?? 0;
-                                    var devQty = factQty - planQty;
-                                    var devHours = factHours - planHours;
+                                    var devQty = factQty - op.PlannedQuantity;
+                                    var devHours = factHours - op.PlannedHours;
+                                    var historyTitle = string.Join("\n", op.ProgressEntries
+                                        .Select(e => $"{e.EntryDate:dd.MM.yyyy}: {e.Quantity} шт / {e.Hours:0.##} ч"));
+
                                     <td class="text-center">@norm.ToString("0.##")</td>
-                                    <td class="text-center">@planQty</td>
-                                    <td class="text-center">@planHours.ToString("0.##")</td>
-                                    <td class="text-center">
+                                    <td class="text-center">@op.PlannedQuantity</td>
+                                    <td class="text-center">@op.PlannedHours.ToString("0.##")</td>
+                                    <td class="text-center" style="min-width: 96px;">
+                                        <div>
+                                            @factQty
+                                            @if (op.ProgressEntries.Count > 0)
+                                            {
+                                                <span class="badge bg-info" title="@historyTitle">@op.ProgressEntries.Count</span>
+                                            }
+                                        </div>
                                         @if (isOpen)
                                         {
-                                            <form id="op-@op.Id" method="post" asp-action="CompleteOperation">
+                                            <form id="op-@op.Id" method="post" asp-action="AddProgress" data-progress-form>
                                                 @Html.AntiForgeryToken()
                                                 <input type="hidden" name="planId" value="@Model.Id" />
                                                 <input type="hidden" name="operationId" value="@op.Id" />
-                                                <input type="hidden" name="returnUrl" value="@Context.Request.Path@Context.Request.QueryString" />
+                                                <input type="hidden" name="returnUrl" value="@currentUrl" />
+                                                <input type="hidden" name="entryDate" class="entry-date" value="@today" />
                                             </form>
-                                            <div class="d-flex justify-content-center gap-1">
-                                                <input type="number" name="actualQuantity" form="op-@op.Id"
-                                                       step="1" min="0" value="@(op.ActualQuantity ?? item.Quantity)"
-                                                       class="form-control form-control-sm text-center" style="width:64px;" />
+                                            <div class="d-flex justify-content-center gap-1 mt-1">
+                                                <input type="number" name="quantity" form="op-@op.Id"
+                                                       step="1" min="0" placeholder="шт"
+                                                       class="form-control form-control-sm text-center" style="width:56px;" />
                                                 <button type="submit" form="op-@op.Id" class="btn btn-sm btn-success"
-                                                        title="Сохранить факт, шт.">✓</button>
+                                                        title="Добавить выработку">✓</button>
                                             </div>
                                         }
-                                        else
+                                        else if (isSkipped)
                                         {
-                                            @factQty
+                                            <div class="small text-muted">пропущено</div>
                                         }
                                     </td>
-                                    <td class="text-center">
+                                    <td class="text-center" style="min-width: 96px;">
+                                        <div>@factHours.ToString("0.##")</div>
                                         @if (isOpen)
                                         {
-                                            <div class="d-flex justify-content-center gap-1">
-                                                <input type="number" name="actualHours" form="op-@op.Id"
-                                                       step="0.01" min="0.01"
-                                                       value="@op.PlannedHours.ToString("0.##", System.Globalization.CultureInfo.InvariantCulture)"
-                                                       class="form-control form-control-sm text-center" style="width:80px;" />
+                                            <div class="d-flex justify-content-center gap-1 mt-1">
+                                                <input type="number" name="hours" form="op-@op.Id"
+                                                       step="0.01" min="0" placeholder="ч"
+                                                       class="form-control form-control-sm text-center" style="width:62px;" />
                                                 <button type="submit" form="op-@op.Id" class="btn btn-sm btn-success"
-                                                        title="Сохранить выработку факт, ч">✓</button>
+                                                        title="Добавить выработку">✓</button>
                                             </div>
                                         }
-                                        else
-                                        {
-                                            @factHours.ToString("0.##")
-                                        }
                                     </td>
-                                    <td class="text-center @(devQty < 0 ? "text-danger" : "")">@devQty</td>
-                                    <td class="text-center @(devHours < 0 ? "text-danger" : "")">@devHours.ToString("0.##")</td>
+                                    <td class="text-center @(devQty < 0 ? "text-danger" : (devQty > 0 ? "text-success" : ""))">@devQty</td>
+                                    <td class="text-center @(devHours < 0 ? "text-danger" : (devHours > 0 ? "text-success" : ""))">@devHours.ToString("0.##")</td>
                                 }
                             }
                         </tr>
@@ -153,23 +204,23 @@
                 <tfoot class="table-light">
                     <tr>
                         <th>Итого</th>
-                        <th>@Model.Items.Sum(i => i.Quantity)</th>
-                        <th>0</th>
-                        <th>@Model.Items.Sum(i => i.Quantity)</th>
+                        <th class="text-center">@Model.Items.Sum(i => i.Quantity)</th>
+                        <th class="text-center">@Model.Items.Sum(i => i.HandedOverQuantity)</th>
+                        <th class="text-center">@Model.Items.Sum(i => i.Quantity - i.HandedOverQuantity)</th>
                         @foreach (var b in brigades)
                         {
                             var ops = Model.Items.SelectMany(i => i.PlannedOperations).Where(o => o.BrigadeId == b.BrigadeId).ToList();
+                            var planQty = ops.Sum(o => o.PlannedQuantity);
                             var planHours = ops.Sum(o => o.PlannedHours);
-                            var factHours = ops.Sum(o => o.ActualHours ?? 0);
-                            var planQty = ops.Count > 0 ? Model.Items.Where(i => i.PlannedOperations.Any(o => o.BrigadeId == b.BrigadeId)).Sum(i => i.Quantity) : 0;
                             var factQty = ops.Sum(o => o.ActualQuantity ?? 0);
-                            <td class="text-center">—</td>
-                            <td class="text-center">@planQty</td>
-                            <td class="text-center">@planHours.ToString("0.##")</td>
-                            <td class="text-center">@factQty</td>
-                            <td class="text-center">@factHours.ToString("0.##")</td>
-                            <td class="text-center">@(factQty - planQty)</td>
-                            <td class="text-center">@(factHours - planHours).ToString("0.##")</td>
+                            var factHours = ops.Sum(o => o.ActualHours ?? 0);
+                            <th class="text-center">—</th>
+                            <th class="text-center">@planQty</th>
+                            <th class="text-center">@planHours.ToString("0.##")</th>
+                            <th class="text-center">@factQty</th>
+                            <th class="text-center">@factHours.ToString("0.##")</th>
+                            <th class="text-center @(factQty - planQty < 0 ? "text-danger" : "")">@(factQty - planQty)</th>
+                            <th class="text-center @(factHours - planHours < 0 ? "text-danger" : "")">@(factHours - planHours).ToString("0.##")</th>
                         }
                     </tr>
                 </tfoot>
@@ -177,3 +228,48 @@
         </div>
     }
 </div>
+
+<script>
+    document.addEventListener('DOMContentLoaded', function () {
+        var workDate = document.getElementById('workDate');
+        function syncDates() {
+            document.querySelectorAll('.entry-date').forEach(function (el) {
+                if (workDate) el.value = workDate.value;
+            });
+        }
+        if (workDate) {
+            workDate.addEventListener('change', syncDates);
+            syncDates();
+        }
+
+        document.querySelectorAll('form[data-progress-form]').forEach(function (form) {
+            form.addEventListener('submit', function () {
+                document.querySelectorAll('input[form="' + form.id + '"]').forEach(function (input) {
+                    if (!input.value) input.value = '0';
+                });
+            });
+        });
+
+        document.querySelectorAll('form[data-handover-form]').forEach(function (form) {
+            form.addEventListener('submit', function (e) {
+                var input = document.querySelector('input[form="' + form.id + '"][name="quantity"]');
+                if (!input) return;
+
+                var qty = parseInt(input.value || '0', 10);
+                var planQty = parseInt(form.dataset.planQty || '0', 10);
+                var handed = parseInt(form.dataset.handed || '0', 10);
+
+                if (qty > 0 && handed + qty > planQty) {
+                    var message = 'Вы сдаёте больше, чем в плане.\n\n'
+                        + 'План: ' + planQty + ' шт\n'
+                        + 'Уже сдано: ' + handed + ' шт\n'
+                        + 'Сейчас сдаёте: ' + qty + ' шт\n\n'
+                        + 'Уверены, что хотите сдать больше, чем в плане?';
+                    if (!confirm(message)) {
+                        e.preventDefault();
+                    }
+                }
+            });
+        });
+    });
+</script>

@@ -39,6 +39,9 @@ public class ProductionPlanRepository : IProductionPlanRepository
                 .ThenInclude(i => i.PlannedOperations)
                     .ThenInclude(o => o.PartOperation)
                         .ThenInclude(po => po.OperationType)
+            .Include(p => p.Items)
+                .ThenInclude(i => i.PlannedOperations)
+                    .ThenInclude(o => o.ProgressEntries)
             .FirstOrDefaultAsync(p => p.Id == id, cancellationToken);
     }
 

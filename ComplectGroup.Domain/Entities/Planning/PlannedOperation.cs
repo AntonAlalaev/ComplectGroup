@@ -25,6 +25,11 @@ public class PlannedOperation
     public Brigade Brigade { get; set; } = null!;
 
     /// <summary>
+    /// Плановое количество деталей по операции, шт. (фиксируется при добавлении в план)
+    /// </summary>
+    public int PlannedQuantity { get; set; }
+
+    /// <summary>
     /// Плановая трудоёмкость (Quantity × норма времени)
     /// </summary>
     public decimal PlannedHours { get; set; }
@@ -55,20 +60,43 @@ public class PlannedOperation
     public string? SkipReason { get; set; }
 
     /// <summary>
-    /// Отметить операцию выполненной
+    /// Итерации выработки (день/смена)
     /// </summary>
-    public void Complete(decimal actualHours, int? actualQuantity = null)
+    public ICollection<OperationProgressEntry> ProgressEntries { get; set; } = new List<OperationProgressEntry>();
+
+    /// <summary>
+    /// Добавить выработку по операции. Значения накапливаются нарастающим итогом.
+    /// </summary>
+    public void AddProgress(OperationProgressEntry entry)
     {
-        if (actualHours <= 0)
-            throw new ArgumentException("Фактические трудозатраты должны быть больше 0", nameof(actualHours));
+        ArgumentNullException.ThrowIfNull(entry);
 
-        if (actualQuantity is < 0)
-            throw new ArgumentException("Фактическое количество не может быть отрицательным", nameof(actualQuantity));
+        if (Status == PlannedOperationStatus.Skipped)
+            throw new InvalidOperationException("Нельзя добавить выработку по пропущенной операции");
 
-        Status = PlannedOperationStatus.Completed;
-        ActualHours = actualHours;
-        ActualQuantity = actualQuantity;
-        CompletedAt = DateTime.UtcNow;
+        if (entry.Quantity < 0)
+            throw new ArgumentException("Количество не может быть отрицательным", nameof(entry));
+
+        if (entry.Hours < 0)
+            throw new ArgumentException("Часы не могут быть отрицательными", nameof(entry));
+
+        if (entry.Quantity == 0 && entry.Hours == 0)
+            throw new ArgumentException("Укажите количество или часы", nameof(entry));
+
+        ProgressEntries.Add(entry);
+
+        ActualQuantity = (ActualQuantity ?? 0) + entry.Quantity;
+        ActualHours = (ActualHours ?? 0) + entry.Hours;
+
+        if (PlannedQuantity > 0 && ActualQuantity >= PlannedQuantity)
+        {
+            Status = PlannedOperationStatus.Completed;
+            CompletedAt = DateTime.UtcNow;
+        }
+        else
+        {
+            Status = PlannedOperationStatus.InProgress;
+        }
     }
 
     /// <summary>

@@ -59,6 +59,11 @@ public class AppDbContext : IdentityDbContext<ApplicationUser, ApplicationRole, 
     public DbSet<PlannedOperation> PlannedOperations { get; set; } = null!;
 
     /// <summary>
+    /// Таблица "Итерации выработки по плановым операциям"
+    /// </summary>
+    public DbSet<OperationProgressEntry> OperationProgressEntries { get; set; } = null!;
+
+    /// <summary>
     /// Таблица "Позиции" (элементы комплектации)
     /// </summary>
     public DbSet<Position> Positions { get; set; } = null!;
@@ -489,6 +494,10 @@ public class AppDbContext : IdentityDbContext<ApplicationUser, ApplicationRole, 
         {
             entity.HasKey(e => e.Id);
 
+            entity.Property(e => e.PlannedQuantity)
+                .IsRequired()
+                .HasDefaultValue(0);
+
             entity.Property(e => e.PlannedHours)
                 .HasPrecision(10, 2)
                 .IsRequired();
@@ -527,6 +536,43 @@ public class AppDbContext : IdentityDbContext<ApplicationUser, ApplicationRole, 
             entity.HasIndex(e => e.ProductionPlanItemId);
 
             entity.ToTable("PlannedOperations");
+        });
+
+        // ===== Конфигурация OperationProgressEntry =====
+        modelBuilder.Entity<OperationProgressEntry>(entity =>
+        {
+            entity.HasKey(e => e.Id);
+
+            entity.Property(e => e.EntryDate)
+                .IsRequired();
+
+            entity.Property(e => e.Quantity)
+                .IsRequired();
+
+            entity.Property(e => e.Hours)
+                .HasPrecision(10, 2)
+                .IsRequired();
+
+            entity.Property(e => e.Notes)
+                .HasMaxLength(1000);
+
+            entity.Property(e => e.UserId)
+                .HasMaxLength(450)
+                .IsRequired();
+
+            entity.Property(e => e.CreatedAt)
+                .IsRequired();
+
+            entity.HasOne(e => e.PlannedOperation)
+                .WithMany(o => o.ProgressEntries)
+                .HasForeignKey(e => e.PlannedOperationId)
+                .IsRequired()
+                .OnDelete(DeleteBehavior.Cascade);
+
+            entity.HasIndex(e => e.PlannedOperationId);
+            entity.HasIndex(e => e.EntryDate);
+
+            entity.ToTable("OperationProgressEntries");
         });
 
     }

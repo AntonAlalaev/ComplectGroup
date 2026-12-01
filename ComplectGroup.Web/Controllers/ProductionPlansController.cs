@@ -1,8 +1,10 @@
 using ComplectGroup.Application.DTOs;
 using ComplectGroup.Application.Interfaces;
+using ComplectGroup.Infrastructure.Identity;
 using ComplectGroup.Web.ModelBinders;
 using ComplectGroup.Web.Models;
 using Microsoft.AspNetCore.Authorization;
+using Microsoft.AspNetCore.Identity;
 using Microsoft.AspNetCore.Mvc;
 
 namespace ComplectGroup.Web.Controllers;
@@ -14,6 +16,7 @@ public class ProductionPlansController : Controller
     private readonly IPartOperationService _partOperationService;
     private readonly IPartService _partService;
     private readonly IChapterService _chapterService;
+    private readonly UserManager<ApplicationUser> _userManager;
     private readonly ILogger<ProductionPlansController> _logger;
 
     public ProductionPlansController(
@@ -21,12 +24,14 @@ public class ProductionPlansController : Controller
         IPartOperationService partOperationService,
         IPartService partService,
         IChapterService chapterService,
+        UserManager<ApplicationUser> userManager,
         ILogger<ProductionPlansController> logger)
     {
         _planService = planService;
         _partOperationService = partOperationService;
         _partService = partService;
         _chapterService = chapterService;
+        _userManager = userManager;
         _logger = logger;
     }
 
@@ -234,25 +239,58 @@ public class ProductionPlansController : Controller
 
     [HttpPost]
     [ValidateAntiForgeryToken]
-    public async Task<IActionResult> CompleteOperation(
+    public async Task<IActionResult> AddProgress(
         int planId,
         int operationId,
-        [ModelBinder(typeof(DecimalCommaModelBinder))] decimal actualHours,
-        int? actualQuantity,
+        int quantity,
+        [ModelBinder(typeof(DecimalCommaModelBinder))] decimal hours,
+        DateTime? entryDate,
+        string? notes,
         string? returnUrl,
         CancellationToken cancellationToken)
     {
         try
         {
-            await _planService.CompleteOperationAsync(planId, operationId, actualHours, actualQuantity, cancellationToken);
-            TempData["Success"] = "Операция отмечена выполненной";
+            var userId = _userManager.GetUserId(User) ?? string.Empty;
+            await _planService.AddProgressAsync(
+                planId, operationId, quantity, hours, entryDate, notes, userId, cancellationToken);
+            TempData["Success"] = $"Добавлено: {quantity} шт / {hours:0.##} ч";
         }
         catch (Exception ex)
         {
-            _logger.LogError(ex, "Ошибка при отметке операции {OperationId}", operationId);
+            _logger.LogError(ex, "Ошибка при добавлении выработки по операции {OperationId}", operationId);
             TempData["Error"] = ex.Message;
         }
 
+        return RedirectBack(returnUrl, planId);
+    }
+
+    [HttpPost]
+    [ValidateAntiForgeryToken]
+    public async Task<IActionResult> Handover(
+        int planId,
+        int itemId,
+        int quantity,
+        string? returnUrl,
+        CancellationToken cancellationToken)
+    {
+        try
+        {
+            var userId = _userManager.GetUserId(User) ?? string.Empty;
+            await _planService.HandoverToWarehouseAsync(planId, itemId, quantity, userId, cancellationToken);
+            TempData["Success"] = $"Сдано на склад: {quantity} шт";
+        }
+        catch (Exception ex)
+        {
+            _logger.LogError(ex, "Ошибка при сдаче на склад позиции {ItemId} плана {PlanId}", itemId, planId);
+            TempData["Error"] = ex.Message;
+        }
+
+        return RedirectBack(returnUrl, planId);
+    }
+
+    private IActionResult RedirectBack(string? returnUrl, int planId)
+    {
         if (!string.IsNullOrWhiteSpace(returnUrl) && Url.IsLocalUrl(returnUrl))
             return Redirect(returnUrl);
 

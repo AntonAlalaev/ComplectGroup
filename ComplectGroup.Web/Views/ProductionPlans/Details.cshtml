@@ -236,8 +236,10 @@
                             <tr>
                                 <th>Бригада</th>
                                 <th>Операция</th>
-                                <th>План, н/ч</th>
-                                <th>Факт, н/ч</th>
+                                <th>План, шт</th>
+                                <th>План, ч</th>
+                                <th>Факт, шт</th>
+                                <th>Факт, ч</th>
                                 <th>Статус</th>
                                 <th>Действия</th>
                             </tr>
@@ -248,18 +250,29 @@
                                 <tr>
                                     <td>@op.BrigadeName</td>
                                     <td>@op.OperationTypeCode — @op.OperationTypeName</td>
-                                    <td>@op.PlannedHours.ToString("0.###")</td>
-                                    <td>@(op.ActualHours?.ToString("0.###") ?? "-")</td>
+                                    <td class="text-center">@op.PlannedQuantity</td>
+                                    <td class="text-center">@op.PlannedHours.ToString("0.##")</td>
+                                    <td class="text-center">
+                                        @(op.ActualQuantity ?? 0)
+                                        @if (op.ProgressEntries.Count > 0)
+                                        {
+                                            <span class="badge bg-info" title="@string.Join("\n", op.ProgressEntries.Select(e => $"{e.EntryDate:dd.MM.yyyy}: {e.Quantity} шт / {e.Hours:0.##} ч"))">@op.ProgressEntries.Count</span>
+                                        }
+                                    </td>
+                                    <td class="text-center">@(op.ActualHours?.ToString("0.##") ?? "0")</td>
                                     <td><span class="badge bg-secondary">@op.Status</span></td>
                                     <td>
-                                        @if (op.StatusCode == 0 || op.StatusCode == 1)
+                                        @if ((Model.StatusCode == 1 || Model.StatusCode == 2) && (op.StatusCode == 0 || op.StatusCode == 1))
                                         {
-                                            <form method="post" asp-action="CompleteOperation" class="d-inline-flex gap-1">
+                                            <form method="post" asp-action="AddProgress" class="d-inline-flex flex-wrap gap-1 align-items-center">
                                                 @Html.AntiForgeryToken()
                                                 <input type="hidden" name="planId" value="@Model.Id" />
                                                 <input type="hidden" name="operationId" value="@op.Id" />
-                                                <input type="number" name="actualHours" step="0.001" min="0.001" value="@op.PlannedHours.ToString("0.###")" class="form-control form-control-sm" style="width:90px;" />
-                                                <button type="submit" class="btn btn-sm btn-success">Выполнено</button>
+                                                <input type="hidden" name="entryDate" value="@DateTime.Today.ToString("yyyy-MM-dd")" />
+                                                <input type="number" name="quantity" min="0" step="1" placeholder="шт" class="form-control form-control-sm" style="width:70px;" title="Изготовлено, шт" />
+                                                <input type="number" name="hours" min="0" step="0.01" placeholder="ч" class="form-control form-control-sm" style="width:80px;" title="Затрачено, ч" />
+                                                <input type="text" name="notes" placeholder="примечание" class="form-control form-control-sm" style="width:120px;" />
+                                                <button type="submit" class="btn btn-sm btn-success">+ Внести</button>
                                             </form>
                                             <form method="post" asp-action="SkipOperation" class="d-inline-flex gap-1 mt-1">
                                                 @Html.AntiForgeryToken()

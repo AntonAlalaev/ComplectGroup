@@ -15,6 +15,11 @@ public interface IReceiptTransactionRepository
     Task<List<ReceiptTransaction>> GetAllAsync(CancellationToken ct);
 
     /// <summary>
+    /// Получить приёмки, оформленные по производственному плану
+    /// </summary>
+    Task<List<ReceiptTransaction>> GetByProductionPlanIdAsync(int productionPlanId, CancellationToken ct);
+
+    /// <summary>
     /// Добавить новую приёмку
     /// </summary>
     Task AddAsync(ReceiptTransaction transaction, CancellationToken ct);

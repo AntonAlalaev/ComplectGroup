@@ -37,7 +37,22 @@ public interface IProductionPlanService
 
     Task CloseAsync(int planId, CancellationToken cancellationToken);
 
-    Task CompleteOperationAsync(int planId, int operationId, decimal actualHours, int? actualQuantity, CancellationToken cancellationToken);
+    Task AddProgressAsync(
+        int planId,
+        int operationId,
+        int quantity,
+        decimal hours,
+        DateTime? entryDate,
+        string? notes,
+        string userId,
+        CancellationToken cancellationToken);
+
+    Task HandoverToWarehouseAsync(
+        int planId,
+        int itemId,
+        int quantity,
+        string userId,
+        CancellationToken cancellationToken);
 
     Task SkipOperationAsync(int planId, int operationId, string reason, CancellationToken cancellationToken);
 

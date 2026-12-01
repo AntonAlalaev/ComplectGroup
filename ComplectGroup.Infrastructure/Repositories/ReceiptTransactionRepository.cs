@@ -36,6 +36,14 @@ public class ReceiptTransactionRepository : IReceiptTransactionRepository
             .ToListAsync(ct);
     }
 
+    public async Task<List<ReceiptTransaction>> GetByProductionPlanIdAsync(int productionPlanId, CancellationToken ct)
+    {
+        return await _context.ReceiptTransactions
+            .AsNoTracking()
+            .Where(r => r.ProductionPlanId == productionPlanId)
+            .ToListAsync(ct);
+    }
+
     public async Task AddAsync(ReceiptTransaction transaction, CancellationToken ct)
     {
         _context.ReceiptTransactions.Add(transaction);
