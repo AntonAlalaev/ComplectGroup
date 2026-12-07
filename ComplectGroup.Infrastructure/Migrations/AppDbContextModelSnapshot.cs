@@ -17,6 +17,62 @@ namespace ComplectGroup.Infrastructure.Migrations
 #pragma warning disable 612, 618
             modelBuilder.HasAnnotation("ProductVersion", "8.0.34");
 
+            modelBuilder.Entity("ComplectGroup.Domain.Entities.Assembly", b =>
+                {
+                    b.Property<int>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("INTEGER");
+
+                    b.Property<string>("Description")
+                        .HasMaxLength(1000)
+                        .HasColumnType("TEXT");
+
+                    b.Property<string>("Name")
+                        .IsRequired()
+                        .HasMaxLength(255)
+                        .HasColumnType("TEXT");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("Name")
+                        .IsUnique();
+
+                    b.ToTable("Assemblies", (string)null);
+                });
+
+            modelBuilder.Entity("ComplectGroup.Domain.Entities.AssemblyComponent", b =>
+                {
+                    b.Property<int>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("INTEGER");
+
+                    b.Property<int>("AssemblyId")
+                        .HasColumnType("INTEGER");
+
+                    b.Property<int?>("ComponentAssemblyId")
+                        .HasColumnType("INTEGER");
+
+                    b.Property<int?>("PartId")
+                        .HasColumnType("INTEGER");
+
+                    b.Property<int>("Quantity")
+                        .HasColumnType("INTEGER");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("ComponentAssemblyId");
+
+                    b.HasIndex("PartId");
+
+                    b.HasIndex("AssemblyId", "ComponentAssemblyId")
+                        .IsUnique();
+
+                    b.HasIndex("AssemblyId", "PartId")
+                        .IsUnique();
+
+                    b.ToTable("AssemblyComponents", (string)null);
+                });
+
             modelBuilder.Entity("ComplectGroup.Domain.Entities.Chapter", b =>
                 {
                     b.Property<int>("Id")
@@ -185,6 +241,29 @@ namespace ComplectGroup.Infrastructure.Migrations
                     b.ToTable("Brigades", (string)null);
                 });
 
+            modelBuilder.Entity("ComplectGroup.Domain.Entities.Planning.OperationGroup", b =>
+                {
+                    b.Property<int>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("INTEGER");
+
+                    b.Property<string>("Description")
+                        .HasMaxLength(1000)
+                        .HasColumnType("TEXT");
+
+                    b.Property<string>("Name")
+                        .IsRequired()
+                        .HasMaxLength(200)
+                        .HasColumnType("TEXT");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("Name")
+                        .IsUnique();
+
+                    b.ToTable("OperationGroups", (string)null);
+                });
+
             modelBuilder.Entity("ComplectGroup.Domain.Entities.Planning.OperationProgressEntry", b =>
                 {
                     b.Property<int>("Id")
@@ -241,10 +320,15 @@ namespace ComplectGroup.Infrastructure.Migrations
                         .HasMaxLength(200)
                         .HasColumnType("TEXT");
 
+                    b.Property<int?>("OperationGroupId")
+                        .HasColumnType("INTEGER");
+
                     b.HasKey("Id");
 
                     b.HasIndex("Code")
                         .IsUnique();
+
+                    b.HasIndex("OperationGroupId");
 
                     b.ToTable("OperationTypes", (string)null);
                 });
@@ -760,6 +844,31 @@ namespace ComplectGroup.Infrastructure.Migrations
                     b.ToTable("AspNetUserTokens", (string)null);
                 });
 
+            modelBuilder.Entity("ComplectGroup.Domain.Entities.AssemblyComponent", b =>
+                {
+                    b.HasOne("ComplectGroup.Domain.Entities.Assembly", "Assembly")
+                        .WithMany("Components")
+                        .HasForeignKey("AssemblyId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+
+                    b.HasOne("ComplectGroup.Domain.Entities.Assembly", "ComponentAssembly")
+                        .WithMany()
+                        .HasForeignKey("ComponentAssemblyId")
+                        .OnDelete(DeleteBehavior.Cascade);
+
+                    b.HasOne("ComplectGroup.Domain.Entities.Part", "Part")
+                        .WithMany()
+                        .HasForeignKey("PartId")
+                        .OnDelete(DeleteBehavior.Cascade);
+
+                    b.Navigation("Assembly");
+
+                    b.Navigation("ComponentAssembly");
+
+                    b.Navigation("Part");
+                });
+
             modelBuilder.Entity("ComplectGroup.Domain.Entities.CorrectionTransaction", b =>
                 {
                     b.HasOne("ComplectGroup.Domain.Entities.Part", "NewPart")
@@ -799,6 +908,16 @@ namespace ComplectGroup.Infrastructure.Migrations
                         .IsRequired();
 
                     b.Navigation("PlannedOperation");
+                });
+
+            modelBuilder.Entity("ComplectGroup.Domain.Entities.Planning.OperationType", b =>
+                {
+                    b.HasOne("ComplectGroup.Domain.Entities.Planning.OperationGroup", "OperationGroup")
+                        .WithMany("OperationTypes")
+                        .HasForeignKey("OperationGroupId")
+                        .OnDelete(DeleteBehavior.SetNull);
+
+                    b.Navigation("OperationGroup");
                 });
 
             modelBuilder.Entity("ComplectGroup.Domain.Entities.Planning.PartOperation", b =>
@@ -1000,6 +1119,11 @@ namespace ComplectGroup.Infrastructure.Migrations
                         .IsRequired();
                 });
 
+            modelBuilder.Entity("ComplectGroup.Domain.Entities.Assembly", b =>
+                {
+                    b.Navigation("Components");
+                });
+
             modelBuilder.Entity("ComplectGroup.Domain.Entities.Complectation", b =>
                 {
                     b.Navigation("Positions");
@@ -1013,6 +1137,11 @@ namespace ComplectGroup.Infrastructure.Migrations
             modelBuilder.Entity("ComplectGroup.Domain.Entities.Planning.Brigade", b =>
                 {
                     b.Navigation("Operations");
+                });
+
+            modelBuilder.Entity("ComplectGroup.Domain.Entities.Planning.OperationGroup", b =>
+                {
+                    b.Navigation("OperationTypes");
                 });
 
             modelBuilder.Entity("ComplectGroup.Domain.Entities.Planning.OperationType", b =>

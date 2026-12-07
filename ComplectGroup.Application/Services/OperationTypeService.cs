@@ -11,11 +11,16 @@ namespace ComplectGroup.Application.Services;
 public class OperationTypeService : IOperationTypeService
 {
     private readonly IOperationTypeRepository _repository;
+    private readonly IOperationGroupRepository _groupRepository;
     private readonly ILogger<OperationTypeService> _logger;
 
-    public OperationTypeService(IOperationTypeRepository repository, ILogger<OperationTypeService> logger)
+    public OperationTypeService(
+        IOperationTypeRepository repository,
+        IOperationGroupRepository groupRepository,
+        ILogger<OperationTypeService> logger)
     {
         _repository = repository;
+        _groupRepository = groupRepository;
         _logger = logger;
     }
 
@@ -41,10 +46,13 @@ public class OperationTypeService : IOperationTypeService
         if (await _repository.ExistsByCodeAsync(code, null, cancellationToken))
             throw new InvalidOperationException($"Тип операции с кодом «{code}» уже существует");
 
+        await EnsureGroupExistsAsync(request.OperationGroupId, cancellationToken);
+
         var operationType = new OperationType
         {
             Code = code,
-            Name = request.Name.Trim()
+            Name = request.Name.Trim(),
+            OperationGroupId = request.OperationGroupId
         };
 
         await _repository.AddAsync(operationType, cancellationToken);
@@ -64,8 +72,11 @@ public class OperationTypeService : IOperationTypeService
         if (await _repository.ExistsByCodeAsync(code, id, cancellationToken))
             throw new InvalidOperationException($"Тип операции с кодом «{code}» уже существует");
 
+        await EnsureGroupExistsAsync(request.OperationGroupId, cancellationToken);
+
         operationType.Code = code;
         operationType.Name = request.Name.Trim();
+        operationType.OperationGroupId = request.OperationGroupId;
 
         await _repository.UpdateAsync(operationType, cancellationToken);
         _logger.LogInformation("Обновлён тип операции с ID {Id}: {Code} — {Name}", id, operationType.Code, operationType.Name);
@@ -101,6 +112,15 @@ public class OperationTypeService : IOperationTypeService
             throw new ArgumentException("Название операции не должно превышать 200 символов");
     }
 
+    private async Task EnsureGroupExistsAsync(int? operationGroupId, CancellationToken cancellationToken)
+    {
+        if (!operationGroupId.HasValue)
+            return;
+
+        if (!await _groupRepository.ExistsAsync(operationGroupId.Value, cancellationToken))
+            throw new KeyNotFoundException($"Группа операций с ID {operationGroupId.Value} не найдена");
+    }
+
     private static OperationTypeDto MapToDto(OperationType operationType)
     {
         var operations = operationType.Operations ?? new List<PartOperation>();
@@ -110,6 +130,8 @@ public class OperationTypeService : IOperationTypeService
             Id = operationType.Id,
             Code = operationType.Code,
             Name = operationType.Name,
+            OperationGroupId = operationType.OperationGroupId,
+            OperationGroupName = operationType.OperationGroup?.Name,
             OperationsCount = operations.Count,
             TotalPlannedHours = operations.Where(o => o.IsActive).Sum(o => o.PlannedLaborHours)
         };

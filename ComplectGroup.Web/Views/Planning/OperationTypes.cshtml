@@ -31,6 +31,7 @@
                         <th>ID</th>
                         <th>Код</th>
                         <th>Название</th>
+                        <th>Группа</th>
                         <th>Операций</th>
                         <th>Нормо-часы</th>
                         <th>Действия</th>
@@ -43,6 +44,7 @@
                             <td>@operationType.Id</td>
                             <td><code>@operationType.Code</code></td>
                             <td>@operationType.Name</td>
+                            <td>@(string.IsNullOrWhiteSpace(operationType.OperationGroupName) ? "—" : operationType.OperationGroupName)</td>
                             <td>@operationType.OperationsCount</td>
                             <td>@operationType.TotalPlannedHours.ToString("0.###")</td>
                             <td>

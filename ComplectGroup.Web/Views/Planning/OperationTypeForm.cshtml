@@ -24,6 +24,18 @@
                     <span asp-validation-for="Name" class="text-danger"></span>
                 </div>
 
+                <div class="form-group mb-3">
+                    <label asp-for="OperationGroupId" class="form-label">Группа операций</label>
+                    <select asp-for="OperationGroupId" asp-items="Model.OperationGroups" class="form-select">
+                        <option value="">— без группы —</option>
+                    </select>
+                    <span asp-validation-for="OperationGroupId" class="text-danger"></span>
+                    <small class="text-muted">
+                        Необязательно. Группы ведутся в разделе
+                        <a asp-action="OperationGroups">«Группы операций»</a>.
+                    </small>
+                </div>
+
                 <div class="d-grid gap-2">
                     <button type="submit" class="btn btn-primary btn-lg">Сохранить</button>
                     <a asp-action="OperationTypes" class="btn btn-secondary">Отмена</a>

@@ -21,6 +21,7 @@ public class OperationTypeRepository : IOperationTypeRepository
     {
         return await _context.OperationTypes
             .AsNoTracking()
+            .Include(o => o.OperationGroup)
             .Include(o => o.Operations)
             .OrderBy(o => o.Name)
             .ToListAsync(cancellationToken);
@@ -30,6 +31,7 @@ public class OperationTypeRepository : IOperationTypeRepository
     {
         return await _context.OperationTypes
             .AsNoTracking()
+            .Include(o => o.OperationGroup)
             .FirstOrDefaultAsync(o => o.Id == id, cancellationToken);
     }
 
@@ -41,7 +43,13 @@ public class OperationTypeRepository : IOperationTypeRepository
 
     public async Task UpdateAsync(OperationType operationType, CancellationToken cancellationToken)
     {
-        _context.OperationTypes.Update(operationType);
+        // Прикрепляем сущность вместе с группой, но обновляем только тип операции
+        _context.Attach(operationType);
+        if (operationType.OperationGroup != null)
+            _context.Entry(operationType.OperationGroup).State = EntityState.Unchanged;
+
+        _context.Entry(operationType).State = EntityState.Modified;
+
         await _context.SaveChangesAsync(cancellationToken);
     }
 

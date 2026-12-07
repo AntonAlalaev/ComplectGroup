@@ -29,6 +29,16 @@ public class AppDbContext : IdentityDbContext<ApplicationUser, ApplicationRole, 
     public DbSet<Part> Parts { get; set; } = null!;
 
     /// <summary>
+    /// Таблица "Сборки"
+    /// </summary>
+    public DbSet<Assembly> Assemblies { get; set; } = null!;
+
+    /// <summary>
+    /// Таблица "Состав сборок" (детали и вложенные сборки)
+    /// </summary>
+    public DbSet<AssemblyComponent> AssemblyComponents { get; set; } = null!;
+
+    /// <summary>
     /// Таблица "Бригады"
     /// </summary>
     public DbSet<Brigade> Brigades { get; set; } = null!;
@@ -37,6 +47,11 @@ public class AppDbContext : IdentityDbContext<ApplicationUser, ApplicationRole, 
     /// Таблица "Типы операций"
     /// </summary>
     public DbSet<OperationType> OperationTypes { get; set; } = null!;
+
+    /// <summary>
+    /// Таблица "Группы операций"
+    /// </summary>
+    public DbSet<OperationGroup> OperationGroups { get; set; } = null!;
 
     /// <summary>
     /// Таблица "Операции по деталям" (технологические маршруты)
@@ -114,6 +129,65 @@ public class AppDbContext : IdentityDbContext<ApplicationUser, ApplicationRole, 
                 .OnDelete(DeleteBehavior.Cascade);
             
             entity.ToTable("Parts");
+        });
+
+        // ===== Конфигурация Assembly =====
+        modelBuilder.Entity<Assembly>(entity =>
+        {
+            entity.HasKey(e => e.Id);
+
+            entity.Property(e => e.Name)
+                .IsRequired()
+                .HasMaxLength(255);
+
+            entity.Property(e => e.Description)
+                .HasMaxLength(1000);
+
+            entity.HasIndex(e => e.Name)
+                .IsUnique();
+
+            // Состав сборки удаляется вместе со сборкой
+            entity.HasMany(e => e.Components)
+                .WithOne(c => c.Assembly)
+                .HasForeignKey(c => c.AssemblyId)
+                .IsRequired()
+                .OnDelete(DeleteBehavior.Cascade);
+
+            entity.ToTable("Assemblies");
+        });
+
+        // ===== Конфигурация AssemblyComponent =====
+        modelBuilder.Entity<AssemblyComponent>(entity =>
+        {
+            entity.HasKey(e => e.Id);
+
+            entity.Property(e => e.Quantity)
+                .IsRequired();
+
+            // Деталь, входящая в сборку
+            entity.HasOne(e => e.Part)
+                .WithMany()
+                .HasForeignKey(e => e.PartId)
+                .IsRequired(false)
+                .OnDelete(DeleteBehavior.Cascade);
+
+            // Вложенная сборка
+            entity.HasOne(e => e.ComponentAssembly)
+                .WithMany()
+                .HasForeignKey(e => e.ComponentAssemblyId)
+                .IsRequired(false)
+                .OnDelete(DeleteBehavior.Cascade);
+
+            // В одной сборке деталь/вложенная сборка встречается только одной строкой
+            entity.HasIndex(e => new { e.AssemblyId, e.PartId })
+                .IsUnique();
+            entity.HasIndex(e => new { e.AssemblyId, e.ComponentAssemblyId })
+                .IsUnique();
+
+            entity.HasIndex(e => e.PartId);
+            entity.HasIndex(e => e.ComponentAssemblyId);
+
+            entity.ToTable("AssemblyComponents");
         });
 
         // ===== Конфигурация Position =====
@@ -366,6 +440,24 @@ public class AppDbContext : IdentityDbContext<ApplicationUser, ApplicationRole, 
             entity.ToTable("Brigades");
         });
 
+        // ===== Конфигурация OperationGroup =====
+        modelBuilder.Entity<OperationGroup>(entity =>
+        {
+            entity.HasKey(e => e.Id);
+
+            entity.Property(e => e.Name)
+                .IsRequired()
+                .HasMaxLength(200);
+
+            entity.Property(e => e.Description)
+                .HasMaxLength(1000);
+
+            entity.HasIndex(e => e.Name)
+                .IsUnique();
+
+            entity.ToTable("OperationGroups");
+        });
+
         // ===== Конфигурация OperationType =====
         modelBuilder.Entity<OperationType>(entity =>
         {
@@ -381,6 +473,13 @@ public class AppDbContext : IdentityDbContext<ApplicationUser, ApplicationRole, 
 
             entity.HasIndex(e => e.Code)
                 .IsUnique();
+
+            // Связь OperationGroup -> OperationType (при удалении группы операция остаётся без группы)
+            entity.HasOne(e => e.OperationGroup)
+                .WithMany(g => g.OperationTypes)
+                .HasForeignKey(e => e.OperationGroupId)
+                .IsRequired(false)
+                .OnDelete(DeleteBehavior.SetNull);
 
             entity.ToTable("OperationTypes");
         });

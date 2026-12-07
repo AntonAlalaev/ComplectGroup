@@ -1,0 +1,34 @@
+@model ComplectGroup.Web.Models.OperationGroupFormViewModel
+@{
+    ViewData["Title"] = Model.Id > 0 ? "Редактировать группу операций" : "Создать группу операций";
+}
+
+<div class="container mt-4">
+    <div class="row">
+        <div class="col-md-6 offset-md-3">
+            <h1>@(Model.Id > 0 ? "Редактировать группу операций" : "Создать группу операций")</h1>
+
+            <form asp-action="@(Model.Id > 0 ? "EditOperationGroup" : "CreateOperationGroup")" method="post">
+                <input type="hidden" asp-for="Id" />
+
+                <div class="form-group mb-3">
+                    <label asp-for="Name" class="form-label">Название группы *</label>
+                    <input asp-for="Name" class="form-control" placeholder="Например: Заготовительные операции" />
+                    <span asp-validation-for="Name" class="text-danger"></span>
+                    <small class="text-muted">Название должно быть уникальным</small>
+                </div>
+
+                <div class="form-group mb-3">
+                    <label asp-for="Description" class="form-label">Описание</label>
+                    <textarea asp-for="Description" class="form-control" rows="3"></textarea>
+                    <span asp-validation-for="Description" class="text-danger"></span>
+                </div>
+
+                <div class="d-grid gap-2">
+                    <button type="submit" class="btn btn-primary btn-lg">Сохранить</button>
+                    <a asp-action="OperationGroups" class="btn btn-secondary">Отмена</a>
+                </div>
+            </form>
+        </div>
+    </div>
+</div>

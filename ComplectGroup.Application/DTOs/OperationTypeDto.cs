@@ -12,6 +12,16 @@ public class OperationTypeDto
     public string Name { get; set; } = string.Empty;
 
     /// <summary>
+    /// Идентификатор группы операций (если тип не входит в группу — null)
+    /// </summary>
+    public int? OperationGroupId { get; set; }
+
+    /// <summary>
+    /// Название группы операций
+    /// </summary>
+    public string? OperationGroupName { get; set; }
+
+    /// <summary>
     /// Количество операций данного типа
     /// </summary>
     public int OperationsCount { get; set; }

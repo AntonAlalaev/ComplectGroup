@@ -14,4 +14,9 @@ public class OperationTypeRequest
     [Required(ErrorMessage = "Название операции обязательно")]
     [StringLength(200, ErrorMessage = "Название операции не должно превышать 200 символов")]
     public string Name { get; set; } = string.Empty;
+
+    /// <summary>
+    /// Идентификатор группы операций (необязательно)
+    /// </summary>
+    public int? OperationGroupId { get; set; }
 }

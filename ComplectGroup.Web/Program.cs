@@ -23,6 +23,7 @@ builder.Services.AddDbContext<AppDbContext>(options =>
 // 2. Repository регистрация - основные таблицы сущностей, которые были до склада
 builder.Services.AddScoped<IComplectationRepository, ComplectationRepository>();
 builder.Services.AddScoped<IPartRepository, PartRepository>();
+builder.Services.AddScoped<IAssemblyRepository, AssemblyRepository>();
 builder.Services.AddScoped<IChapterRepository, ChapterRepository>();
 builder.Services.AddScoped<IPositionRepository, PositionRepository>();
 
@@ -36,6 +37,7 @@ builder.Services.AddScoped<ICorrectionTransactionRepository, CorrectionTransacti
 // нормирование (бригады, операции, маршруты деталей)
 builder.Services.AddScoped<IBrigadeRepository, BrigadeRepository>();
 builder.Services.AddScoped<IOperationTypeRepository, OperationTypeRepository>();
+builder.Services.AddScoped<IOperationGroupRepository, OperationGroupRepository>();
 builder.Services.AddScoped<IPartOperationRepository, PartOperationRepository>();
 builder.Services.AddScoped<IProductionPlanRepository, ProductionPlanRepository>();
 
@@ -157,6 +159,7 @@ builder.Services.AddAuthorization(options =>
 builder.Services.AddScoped<IComplectationService, ComplectationService>();
 builder.Services.AddScoped<IChapterService, ChapterService>();
 builder.Services.AddScoped<IPartService, PartService>();
+builder.Services.AddScoped<IAssemblyService, AssemblyService>();
 builder.Services.AddScoped<IPositionService, PositionService>();
 builder.Services.AddScoped<IComplectationImportService, ComplectationImportService>();
 
@@ -170,6 +173,7 @@ builder.Services.AddScoped<IPermissionService, PermissionService>();
 // Нормирование (бригады, операции, маршруты деталей)
 builder.Services.AddScoped<IBrigadeService, BrigadeService>();
 builder.Services.AddScoped<IOperationTypeService, OperationTypeService>();
+builder.Services.AddScoped<IOperationGroupService, OperationGroupService>();
 builder.Services.AddScoped<IPartOperationService, PartOperationService>();
 builder.Services.AddScoped<IProductionPlanService, ProductionPlanService>();
 

@@ -12,6 +12,7 @@ public class PlanningController : Controller
 {
     private readonly IBrigadeService _brigadeService;
     private readonly IOperationTypeService _operationTypeService;
+    private readonly IOperationGroupService _operationGroupService;
     private readonly IPartOperationService _partOperationService;
     private readonly IPartService _partService;
     private readonly IChapterService _chapterService;
@@ -20,6 +21,7 @@ public class PlanningController : Controller
     public PlanningController(
         IBrigadeService brigadeService,
         IOperationTypeService operationTypeService,
+        IOperationGroupService operationGroupService,
         IPartOperationService partOperationService,
         IPartService partService,
         IChapterService chapterService,
@@ -27,6 +29,7 @@ public class PlanningController : Controller
     {
         _brigadeService = brigadeService;
         _operationTypeService = operationTypeService;
+        _operationGroupService = operationGroupService;
         _partOperationService = partOperationService;
         _partService = partService;
         _chapterService = chapterService;
@@ -41,10 +44,12 @@ public class PlanningController : Controller
         {
             var brigades = await _brigadeService.GetAllAsync(cancellationToken);
             var operationTypes = await _operationTypeService.GetAllAsync(cancellationToken);
+            var operationGroups = await _operationGroupService.GetAllAsync(cancellationToken);
             var summaries = await _partOperationService.GetPartSummariesAsync(null, null, cancellationToken);
 
             ViewBag.BrigadesCount = brigades.Count;
             ViewBag.OperationTypesCount = operationTypes.Count;
+            ViewBag.OperationGroupsCount = operationGroups.Count;
             ViewBag.PartsWithRoutesCount = summaries.Count(s => s.OperationsCount > 0);
             ViewBag.TotalOperations = summaries.Sum(s => s.OperationsCount);
         }
@@ -198,9 +203,11 @@ public class PlanningController : Controller
 
     [HttpGet]
     [Authorize(Policy = "CanManageParts")]
-    public IActionResult CreateOperationType()
+    public async Task<IActionResult> CreateOperationType(CancellationToken cancellationToken)
     {
-        return View("OperationTypeForm", new OperationTypeFormViewModel());
+        var model = new OperationTypeFormViewModel();
+        await FillOperationGroupSelectListAsync(model, cancellationToken);
+        return View("OperationTypeForm", model);
     }
 
     [HttpPost]
@@ -209,7 +216,10 @@ public class PlanningController : Controller
     public async Task<IActionResult> CreateOperationType(OperationTypeFormViewModel model, CancellationToken cancellationToken)
     {
         if (!ModelState.IsValid)
+        {
+            await FillOperationGroupSelectListAsync(model, cancellationToken);
             return View("OperationTypeForm", model);
+        }
 
         try
         {
@@ -220,12 +230,14 @@ public class PlanningController : Controller
         catch (Exception ex) when (ex is ArgumentException || ex is InvalidOperationException || ex is KeyNotFoundException)
         {
             ModelState.AddModelError("", ex.Message);
+            await FillOperationGroupSelectListAsync(model, cancellationToken);
             return View("OperationTypeForm", model);
         }
         catch (Exception ex)
         {
             _logger.LogError(ex, "Ошибка при создании типа операции");
             ModelState.AddModelError("", "Ошибка при сохранении типа операции");
+            await FillOperationGroupSelectListAsync(model, cancellationToken);
             return View("OperationTypeForm", model);
         }
     }
@@ -237,12 +249,16 @@ public class PlanningController : Controller
         try
         {
             var dto = await _operationTypeService.GetByIdAsync(id, cancellationToken);
-            return View("OperationTypeForm", new OperationTypeFormViewModel
+            var model = new OperationTypeFormViewModel
             {
                 Id = dto.Id,
                 Code = dto.Code,
-                Name = dto.Name
-            });
+                Name = dto.Name,
+                OperationGroupId = dto.OperationGroupId
+            };
+
+            await FillOperationGroupSelectListAsync(model, cancellationToken);
+            return View("OperationTypeForm", model);
         }
         catch (KeyNotFoundException ex)
         {
@@ -263,7 +279,10 @@ public class PlanningController : Controller
     public async Task<IActionResult> EditOperationType(OperationTypeFormViewModel model, CancellationToken cancellationToken)
     {
         if (!ModelState.IsValid)
+        {
+            await FillOperationGroupSelectListAsync(model, cancellationToken);
             return View("OperationTypeForm", model);
+        }
 
         try
         {
@@ -274,12 +293,14 @@ public class PlanningController : Controller
         catch (Exception ex) when (ex is ArgumentException || ex is InvalidOperationException || ex is KeyNotFoundException)
         {
             ModelState.AddModelError("", ex.Message);
+            await FillOperationGroupSelectListAsync(model, cancellationToken);
             return View("OperationTypeForm", model);
         }
         catch (Exception ex)
         {
             _logger.LogError(ex, "Ошибка при обновлении типа операции {Id}", model.Id);
             ModelState.AddModelError("", "Ошибка при сохранении типа операции");
+            await FillOperationGroupSelectListAsync(model, cancellationToken);
             return View("OperationTypeForm", model);
         }
     }
@@ -301,6 +322,129 @@ public class PlanningController : Controller
         }
 
         return RedirectToAction(nameof(OperationTypes));
+    }
+
+    // ===== ГРУППЫ ОПЕРАЦИЙ =====
+    [HttpGet]
+    public async Task<IActionResult> OperationGroups(CancellationToken cancellationToken)
+    {
+        try
+        {
+            return View(await _operationGroupService.GetAllAsync(cancellationToken));
+        }
+        catch (Exception ex)
+        {
+            _logger.LogError(ex, "Ошибка при загрузке групп операций");
+            TempData["Error"] = "Ошибка при загрузке групп операций";
+            return View(new List<OperationGroupDto>());
+        }
+    }
+
+    [HttpGet]
+    [Authorize(Policy = "CanManageParts")]
+    public IActionResult CreateOperationGroup()
+    {
+        return View("OperationGroupForm", new OperationGroupFormViewModel());
+    }
+
+    [HttpPost]
+    [Authorize(Policy = "CanManageParts")]
+    [ValidateAntiForgeryToken]
+    public async Task<IActionResult> CreateOperationGroup(OperationGroupFormViewModel model, CancellationToken cancellationToken)
+    {
+        if (!ModelState.IsValid)
+            return View("OperationGroupForm", model);
+
+        try
+        {
+            await _operationGroupService.CreateAsync(ToOperationGroupRequest(model), cancellationToken);
+            TempData["Success"] = "Группа операций успешно создана";
+            return RedirectToAction(nameof(OperationGroups));
+        }
+        catch (Exception ex) when (ex is ArgumentException || ex is InvalidOperationException || ex is KeyNotFoundException)
+        {
+            ModelState.AddModelError("", ex.Message);
+            return View("OperationGroupForm", model);
+        }
+        catch (Exception ex)
+        {
+            _logger.LogError(ex, "Ошибка при создании группы операций");
+            ModelState.AddModelError("", "Ошибка при сохранении группы операций");
+            return View("OperationGroupForm", model);
+        }
+    }
+
+    [HttpGet]
+    [Authorize(Policy = "CanManageParts")]
+    public async Task<IActionResult> EditOperationGroup(int id, CancellationToken cancellationToken)
+    {
+        try
+        {
+            var dto = await _operationGroupService.GetByIdAsync(id, cancellationToken);
+            return View("OperationGroupForm", new OperationGroupFormViewModel
+            {
+                Id = dto.Id,
+                Name = dto.Name,
+                Description = dto.Description
+            });
+        }
+        catch (KeyNotFoundException ex)
+        {
+            TempData["Error"] = ex.Message;
+            return RedirectToAction(nameof(OperationGroups));
+        }
+        catch (Exception ex)
+        {
+            _logger.LogError(ex, "Ошибка при загрузке группы операций {Id}", id);
+            TempData["Error"] = "Ошибка при загрузке группы операций";
+            return RedirectToAction(nameof(OperationGroups));
+        }
+    }
+
+    [HttpPost]
+    [Authorize(Policy = "CanManageParts")]
+    [ValidateAntiForgeryToken]
+    public async Task<IActionResult> EditOperationGroup(OperationGroupFormViewModel model, CancellationToken cancellationToken)
+    {
+        if (!ModelState.IsValid)
+            return View("OperationGroupForm", model);
+
+        try
+        {
+            await _operationGroupService.UpdateAsync(model.Id, ToOperationGroupRequest(model), cancellationToken);
+            TempData["Success"] = "Группа операций успешно обновлена";
+            return RedirectToAction(nameof(OperationGroups));
+        }
+        catch (Exception ex) when (ex is ArgumentException || ex is InvalidOperationException || ex is KeyNotFoundException)
+        {
+            ModelState.AddModelError("", ex.Message);
+            return View("OperationGroupForm", model);
+        }
+        catch (Exception ex)
+        {
+            _logger.LogError(ex, "Ошибка при обновлении группы операций {Id}", model.Id);
+            ModelState.AddModelError("", "Ошибка при сохранении группы операций");
+            return View("OperationGroupForm", model);
+        }
+    }
+
+    [HttpPost]
+    [Authorize(Policy = "CanManageParts")]
+    [ValidateAntiForgeryToken]
+    public async Task<IActionResult> DeleteOperationGroup(int id, CancellationToken cancellationToken)
+    {
+        try
+        {
+            await _operationGroupService.DeleteAsync(id, cancellationToken);
+            TempData["Success"] = "Группа операций успешно удалена";
+        }
+        catch (Exception ex)
+        {
+            _logger.LogError(ex, "Ошибка при удалении группы операций {Id}", id);
+            TempData["Error"] = ex.Message;
+        }
+
+        return RedirectToAction(nameof(OperationGroups));
     }
 
     // ===== МАРШРУТЫ ДЕТАЛЕЙ =====
@@ -582,6 +726,22 @@ public class PlanningController : Controller
             .ToList();
     }
 
+    private async Task FillOperationGroupSelectListAsync(
+        OperationTypeFormViewModel model,
+        CancellationToken cancellationToken)
+    {
+        var groups = await _operationGroupService.GetAllAsync(cancellationToken);
+
+        model.OperationGroups = groups
+            .OrderBy(g => g.Name)
+            .Select(g => new SelectListItem
+            {
+                Value = g.Id.ToString(),
+                Text = g.Name
+            })
+            .ToList();
+    }
+
     private static BrigadeRequest ToBrigadeRequest(BrigadeFormViewModel model) => new()
     {
         Name = model.Name,
@@ -592,7 +752,14 @@ public class PlanningController : Controller
     private static OperationTypeRequest ToOperationTypeRequest(OperationTypeFormViewModel model) => new()
     {
         Code = model.Code,
-        Name = model.Name
+        Name = model.Name,
+        OperationGroupId = model.OperationGroupId
+    };
+
+    private static OperationGroupRequest ToOperationGroupRequest(OperationGroupFormViewModel model) => new()
+    {
+        Name = model.Name,
+        Description = model.Description
     };
 
     private static PartOperationRequest ToPartOperationRequest(PartOperationFormViewModel model) => new()
