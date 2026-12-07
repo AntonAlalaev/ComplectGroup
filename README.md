@@ -1,78 +1,116 @@
-# 🪐 ComplectGroup
+# 🪐 ComplectGroup («Сатурн»)
 
-**Система управления комплектациями и складского учёта**
+**Система управления производством малого предприятия: от заказа клиента до отгрузки готовой продукции**
 
 [![.NET](https://img.shields.io/badge/.NET-8.0-512BD4?logo=dotnet)](https://dotnet.microsoft.com/)
 [![ASP.NET Core](https://img.shields.io/badge/ASP.NET%20Core-8.0-512BD4?logo=asp.net.core)](https://docs.microsoft.com/aspnet/core)
 [![EF Core](https://img.shields.io/badge/EF%20Core-8.0-512BD4?logo=entityframework)](https://docs.microsoft.com/ef/core)
 [![SQLite](https://img.shields.io/badge/SQLite-3-003B57?logo=sqlite)](https://www.sqlite.org/)
+[![Тесты](https://img.shields.io/badge/тесты-116%20passing-brightgreen)](#-тесты)
 
 ---
 
 ## 📖 О проекте
 
-**ComplectGroup** — это современная веб-система для управления комплектациями продукции и складским учётом. Приложение позволяет эффективно управлять комплектациями, отслеживать отгрузки, вести учёт товаров на складе с поддержкой многоуровневой ролевой модели доступа.
+**ComplectGroup** — веб-система полного цикла для небольшого производства:
+
+```
+Заказ клиента (комплектация)  →  Потребность  →  Балансировка  →  Производственный план
+       ↓                                                              ↓
+  Отгрузка клиенту  ←  Склад ГП  ←  Сдача из плана  ←  Планы бригад (сменная выработка)
+       ↑                              ↑                          ↓
+  Закупки на склад  ←──────────────────────────────  Склады бригад (полуфабрикаты)
+```
+
+Бригада ежедневно отмечает свою выработку — общий план, склады и отчёты
+обновляются автоматически.
 
 ### ✨ Основные возможности
 
-- 📋 **Управление комплектациями** — создание, редактирование, удаление комплектаций продукции
-- 📊 **Импорт из Excel** — массовая загрузка комплектаций из файлов Excel
-- 🔍 **Проверка файлов** — валидация Excel файлов перед импортом
-- 📦 **Складской учёт** — приход, отгрузка, корректировка остатков
-- 📈 **Сводные отчёты** — аналитика по комплектациям и остаткам
-- 👥 **Ролевая модель** — гибкая система прав доступа
-- 🔄 **История операций** — полный аудит всех складских транзакций
+**Заказы и номенклатура**
+- 📋 **Комплектации** — заказы клиентов с позициями и датами отгрузки
+- 📊 **Импорт из Excel** — массовая загрузка, валидация файлов перед импортом
+- ⚙️🔩 **Номенклатура** — разделы, детали (с фильтрами «есть/нет маршрут», «есть/нет остаток»), сборки
+
+**Нормирование**
+- 👥 **Бригады** — мощность: численность, смены, длительность смены, рабочие дни
+- 🔧 **Типы и группы операций** (переделы)
+- 📋 **Маршруты деталей** — последовательность операций и нормо-часы на 1 шт
+
+**Планирование и производство**
+- 📊 **Балансировка** — распределение дефицита по позициям плана с учётом склада
+  и фондов времени бригад; замороженные колонки, живые итоги загрузки
+- 📅 **Производственные планы** — жизненный цикл Черновик → Утверждён → В работе → Закрыт;
+  приоритеты позиций; перебалансировка остатка в новый план; закрытие со сводкой
+- 👷 **Планы бригад** — представление общего плана по бригаде; сменная выработка
+  с правкой/удалением и журналом аудита
+- 🏭 **Склады бригад** — полуфабрикаты движутся между переделами автоматически,
+  финальный передел сдаёт готовую продукцию на склад ГП
+
+**Склад**
+- 📦 **Приёмка** — вручную, по плану, по комплектации; закупки без плана/маршрута
+  (с поставщиком и датой), карточка движения по детали
+- 🚛 **Отгрузка** — по позиции или массово по комплектации
+- 🔄 **Корректировка пересортицы** + полные истории всех операций
+
+**Отчёты и управление**
+- 📈 **Дашборд «План / Факт»** — прогресс планов и загрузка бригад
+- 🚦 **Прогресс по заказам** — каждая комплектация: дедлайн, позиции, отгружено,
+  план/выпуск, дефицит, статус-лампочка (⏰🔴🟡🟢)
+- 📉 **Потребность и дефицит** — «список горящего» диспетчера (+ Excel-экспорт)
+- 📜 **Журнал выработки** — все правки дневной выработки по всем бригадам
+- 📋 **Сменный планшет цеха** — «Мой день» всех бригад одним экраном
+- ⬇ **Excel-экспорт** — дефицит и план по бригадам
 
 ---
 
 ## 🏗️ Архитектура
 
-Проект следует классической многослойной архитектуре:
+Классическая многослойная архитектура (Clean Architecture):
 
 ```
 ComplectGroup/
-├── ComplectGroup.Domain/          # Доменный слой (сущности, бизнес-объекты)
-├── ComplectGroup.Application/     # Слой приложений (сервисы, DTO, интерфейсы)
-├── ComplectGroup.Infrastructure/  # Инфраструктурный слой (EF Core, репозитории, Identity)
-└── ComplectGroup.Web/             # Презентационный слой (MVC контроллеры, Views)
-```
-
-### 📁 Структура проекта
-
-```
-ComplectGroup/
-├── ComplectGroup.Domain/
-│   └── Entities/                  # Доменные сущности
-│       ├── Complectation.cs       # Комплектация
-│       ├── Position.cs            # Позиция комплектации
-│       ├── Part.cs                # Деталь/товар
-│       ├── Chapter.cs             # Раздел/категория
-│       ├── WarehouseItem.cs       # Остатки на складе
-│       ├── ReceiptTransaction.cs  # Приходные операции
-│       ├── ShippingTransaction.cs # Расходные операции
-│       ├── CorrectionTransaction.cs # Корректировки
-│       └── ComplectationStatus.cs # Статусы комплектаций
+├── ComplectGroup.Domain/          # Домен: сущности без зависимостей
+│   └── Entities/
+│       ├── Complectation.cs, Position.cs, Part.cs, Chapter.cs, Assembly.cs
+│       ├── WarehouseItem.cs, ReceiptTransaction.cs, ShippingTransaction.cs
+│       ├── CorrectionTransaction.cs, PositionShipment.cs
+│       └── Planning/              # Производственное планирование
+│           ├── Brigade.cs, OperationType.cs, OperationGroup.cs, PartOperation.cs
+│           ├── ProductionPlan.cs, ProductionPlanItem.cs, PlannedOperation.cs
+│           ├── OperationProgressEntry.cs, OperationProgressAudit.cs
+│           ├── BrigadeWarehouse.cs, BrigadeStockItem.cs, BrigadeTransfer.cs
+│           └── ProductionPlanKind.cs, BrigadeStockKind.cs, ...
 │
-├── ComplectGroup.Application/
-│   ├── Services/                  # Бизнес-сервисы
+├── ComplectGroup.Application/     # Бизнес-логика: сервисы, DTO, интерфейсы
+│   ├── Services/                  # ProductionPlanService, BrigadeStockService,
+│   │                              # BalancingService, BrigadePlanService,
+│   │                              # WarehouseService, ProductionControlService, ...
 │   ├── DTOs/                      # Транспортные объекты
-│   ├── Interfaces/                # Интерфейсы репозиториев и сервисов
-│   ├── Models/                    # Модели для фильтрации и пагинации
-│   └── Exceptions/                # Пользовательские исключения
+│   └── Interfaces/                # Контракты репозиториев и сервисов
 │
-├── ComplectGroup.Infrastructure/
-│   ├── Data/                      # EF Core контекст и миграции
-│   ├── Repositories/              # Реализация репозиториев
-│   ├── Identity/                  # ASP.NET Core Identity
-│   └── Services/                  # Инфраструктурные сервисы
+├── ComplectGroup.Infrastructure/  # EF Core, репозитории, Identity
+│   ├── Data/AppDbContext.cs       # Конфигурация всех сущностей
+│   ├── Migrations/                # 21 миграция
+│   ├── Repositories/              # Включая DbTransactionRunner (атомарность)
+│   └── Identity/                  # ASP.NET Core Identity
 │
-└── ComplectGroup.Web/
-    ├── Controllers/               # MVC и API контроллеры
-    ├── Views/                     # Razor представления
-    ├── Models/                    # ViewModel
-    ├── Services/                  # Сервисы для контроллеров
-    └── Extensions/                # Методы расширения
+└── ComplectGroup.Web/             # MVC: контроллеры, представления
+    ├── Controllers/               # Planning, ProductionPlans, Balancing,
+    │                              # BrigadePlans, Warehouse, Reports, ...
+    ├── Views/                     # Razor + Bootstrap 5
+    └── Services/                  # Импорт комплектаций из Excel
 ```
+
+**Ключевые принципы логики:**
+
+- **План бригады — не документ, а представление** поверх производственного плана;
+  источники истины нет дублирования
+- **Атомарные складские операции** — движение полуфабрикатов выполняется в одной
+  транзакции (`IDbTransactionRunner`), любая ошибка откатывает всё
+- **SQLite в WAL-режиме** + `busy_timeout` — несколько пользователей работают одновременно
+- Полуфабрикаты защищены цепочкой: нельзя вносить выработку без входа с предыдущего
+  передела и нельзя править выработку, если детали уже ушли дальше
 
 ---
 
@@ -81,24 +119,14 @@ ComplectGroup/
 | Компонент | Технология | Версия |
 |-----------|------------|--------|
 | **Фреймворк** | .NET | 8.0 |
-| **Веб-фреймворк** | ASP.NET Core | 8.0 |
+| **Веб-фреймворк** | ASP.NET Core MVC | 8.0 |
 | **ORM** | Entity Framework Core | 8.0 |
-| **База данных** | SQLite | 3.x |
+| **База данных** | SQLite (WAL) | 3.x |
 | **Аутентификация** | ASP.NET Core Identity | 8.0 |
-| **UI** | MVC (Razor Views) + Bootstrap 5 | - |
-| **API** | Swagger/OpenAPI | 6.6.2 |
-| **Excel** | EPPlus | 4.5.3.8 |
-
-### 📦 Основные NuGet пакеты
-
-```xml
-<PackageReference Include="Microsoft.EntityFrameworkCore" Version="8.0.*" />
-<PackageReference Include="Microsoft.AspNetCore.Identity.EntityFrameworkCore" Version="8.0.0" />
-<PackageReference Include="Microsoft.EntityFrameworkCore.Sqlite" Version="8.0.*" />
-<PackageReference Include="Swashbuckle.AspNetCore" Version="6.6.2" />
-<PackageReference Include="EPPlusFree" Version="4.5.3.8" />
-<PackageReference Include="Microsoft.Extensions.Logging.Abstractions" Version="10.0.0" />
-```
+| **UI** | Razor Views + Bootstrap 5 | — |
+| **API-документация** | Swagger/OpenAPI | 6.6.2 |
+| **Excel** | EPPlusFree | 4.5.3.8 |
+| **Тесты** | xUnit + SQLite in-memory + Moq | — |
 
 ---
 
@@ -107,84 +135,61 @@ ComplectGroup/
 ### Требования
 
 - .NET 8.0 SDK ([скачать](https://dotnet.microsoft.com/download/dotnet/8.0))
-- Visual Studio 2022 или VS Code
-- SQLite (встроен в .NET)
+- Visual Studio 2022, Rider или VS Code
 
-### Установка и запуск
+### Запуск в разработке
 
 ```bash
-# Клонирование репозитория
 git clone <repository-url>
 cd ComplectGroup
 
-# Восстановление зависимостей
 dotnet restore
-
-# Сборка проекта
 dotnet build
-
-# Запуск приложения
-dotnet run --project ComplectGroup.Web
-
-# Или с указанием URL
 dotnet run --project ComplectGroup.Web --urls "http://localhost:5215"
 ```
 
-После запуска откройте браузер и перейдите по адресу: **http://localhost:5215**
+Откройте **http://localhost:5215** — миграции применятся автоматически,
+при первом запуске база создаётся и наполняется пользователями.
 
-### 📝 Миграции базы данных
+### 📝 Миграции
 
 ```bash
-# Добавить новую миграцию
 dotnet ef migrations add MigrationName \
   --project ComplectGroup.Infrastructure \
   --startup-project ComplectGroup.Web
 
-# Обновить базу данных
 dotnet ef database update \
-  --project ComplectGroup.Infrastructure \
-  --startup-project ComplectGroup.Web
-
-# Удалить последнюю миграцию
-dotnet ef migrations remove \
   --project ComplectGroup.Infrastructure \
   --startup-project ComplectGroup.Web
 ```
 
-> **Примечание:** Миграции применяются автоматически при запуске приложения.
+> Миграции также применяются автоматически при каждом старте приложения.
+
+### 📦 Публикация на сервер
+
+```bash
+dotnet publish ComplectGroup.Web -c Release -r win-x64 --self-contained true -o publish
+```
+
+Папка `publish/` — автономный комплект (~120 МБ): рантайм .NET включён, на сервере
+ничего устанавливать не нужно. Не забудьте положить/заменить `ComplectGroup.db`
+рядом с `ComplectGroup.Web.exe`. Папка исключена из git через `.gitignore`.
 
 ---
 
 ## 👥 Ролевая модель
 
-### Роли пользователей
+### Роли
 
 | Роль | Описание |
 |------|----------|
-| 👑 **Administrator** | Полный доступ ко всем функциям системы |
-| 💼 **Manager** | Управление комплектациями, загрузка из Excel, складские операции |
-| 👨‍💼 **SeniorOperator** | Старший оператор склада: приход, отгрузка, коррективы |
-| 👷 **Operator** | Оператор склада: базовые операции (требуются дополнительные права) |
-| 👁️ **Guest** | Только просмотр данных + игнорирование комплектаций |
+| 👑 **Administrator** | Полный доступ ко всем функциям |
+| 💼 **Manager** | Комплектации, Excel, складские операции |
+| 👨‍💼 **SeniorOperator** | Приход, отгрузка, корректировки |
+| 👷 **Operator** | Базовые складские операции |
+| 👁️ **Guest** | Только просмотр |
 
-### Права доступа (Permissions)
-
-| Право | Описание |
-|-------|----------|
-| `CanView` | Просмотр всех данных |
-| `CanIgnoreComplectations` | Игнорирование комплектаций |
-| `CanReceive` | Приходование товара |
-| `CanShip` | Отгрузка товара |
-| `CanCorrect` | Корректировка пересортицы |
-| `CanImportComplectations` | Загрузка комплектаций из Excel |
-| `CanEditComplectations` | Редактирование комплектаций |
-| `CanDeleteComplectations` | Удаление комплектаций |
-| `CanManageParts` | Управление деталями |
-| `CanManageChapters` | Управление разделами |
-
-### 🔐 Тестовые учётные данные
-
-После первого запуска доступны следующие пользователи:
+### Тестовые учётные данные (создаются при первом запуске)
 
 | Роль | Email | Пароль |
 |------|-------|--------|
@@ -194,126 +199,99 @@ dotnet ef migrations remove \
 | Operator | operator@complectgroup.com | Operator123! |
 | Guest | guest@complectgroup.com | Guest123! |
 
----
-
-## 📊 Основные модули системы
-
-### 📋 Комплектации
-
-- Создание и редактирование комплектаций
-- Импорт из Excel (один или несколько файлов)
-- Проверка файлов перед импортом
-- Статусы: Черновик → Частично отгружена → Отгружена → Архив
-- Игнорирование комплектаций в сводных таблицах
-
-### 🏭 Склад
-
-- **Приёмка** — оприходование товаров на склад
-- **Отгрузка** — списание товаров по комплектациям
-- **Корректировки** — исправление пересортицы
-- **История операций** — полный аудит всех транзакций
-
-### 📈 Отчётность
-
-- Сводная таблица по комплектациям
-- Отчёт по дефициту товаров
-- История приёмки и отгрузок
-- История корректировок
-
-### 📚 Справочники
-
-- **Разделы (Chapter)** — категории товаров
-- **Детали (Part)** — номенклатура товаров
+Права: `CanView`, `CanReceive`, `CanShip`, `CanCorrect`, `CanImportComplectations`,
+`CanEditComplectations`, `CanDeleteComplectations`, `CanManageParts`, `CanManageChapters`,
+`CanIgnoreComplectations` и др.
 
 ---
 
-## 🔌 API
+## 🧪 Тесты
 
-Swagger доступен в режиме разработки по адресу: **http://localhost:5215/swagger**
+**116 тестов** (unit + интеграционные на SQLite in-memory):
 
-### API контроллеры
+```bash
+dotnet test
+```
 
-| Контроллер | Описание |
-|------------|----------|
-| `ApiChaptersController` | Операции с разделами |
-| `ApiComplectationsController` | Операции с комплектациями |
-| `ApiPartsController` | Операции с деталями |
+Покрыты ключевые сценарии:
+
+- Балансировка: расчёт дефицита, распределение склада, фонды бригад, форма
+- Склады бригад: движение полуфабрикатов по переделам, сдача на склад ГП,
+  корректировка сдачи, блокировки, пропуск операции с переносом запаса
+- Выработка: добавление/правка/удаление с реверсом складов и журналом аудита
+- Закупки: приёмка без плана/маршрута, накопление, поставщик
+- Планы: перебалансировка остатка, закрытие со сводкой, приоритеты и сортировка
+- Производственный контроль: прогресс комплектаций, просрочки
+
+---
+
+## 📚 Документация
+
+- **[Сквозная инструкция пользователя](Документация/Инструкция/README.md)** — полный цикл
+  со 25 скриншотами: комплектации → нормирование → балансировка → планы бригад →
+  сдача → отгрузка → отчёты, FAQ по типовым ситуациям
+- **[Проектный документ балансировки](docs/planning/balancing-form-plan.md)** — детальное
+  проектирование формы балансировки
 
 ---
 
 ## 💾 База данных
 
-### Основные таблицы
+SQLite (`ComplectGroup.Web/ComplectGroup.db`), WAL-режим. Основные таблицы:
+
+**Заказы и номенклатура:** `Complectations`, `Positions`, `Parts`, `Chapters`, `Assemblies`, `AssemblyComponents`
+
+**Склад:** `WarehouseItems`, `ReceiptTransactions`, `ShippingTransactions`, `CorrectionTransactions`, `PositionShipments`
+
+**Планирование и производство:**
 
 | Таблица | Описание |
 |---------|----------|
-| `Complectations` | Комплектации |
-| `Positions` | Позиции комплектаций |
-| `Parts` | Детали/товары |
-| `Chapters` | Разделы деталей |
-| `WarehouseItems` | Складские остатки |
-| `ReceiptTransactions` | Приход |
-| `ShippingTransactions` | Расход |
-| `CorrectionTransactions` | Корректировки |
-| `PositionShipments` | Отгрузки по позициям |
-| `AspNetUsers` | Пользователи (Identity) |
-| `AspNetRoles` | Роли (Identity) |
+| `Brigades` | Бригады и параметры мощности |
+| `OperationTypes`, `OperationGroups` | Справочник операций и переделов |
+| `PartOperations` | Маршруты деталей (нормы) |
+| `ProductionPlans`, `ProductionPlanItems` | Производственные планы и позиции |
+| `PlannedOperations` | Операции плана (план/факт по бригадам) |
+| `OperationProgressEntries` | Сменная выработка |
+| `OperationProgressAudits` | Журнал изменений выработки |
+| `BrigadeWarehouses`, `BrigadeStockItems` | Склады бригад (полуфабрикаты / ГП) |
+| `BrigadeTransfers` | Перемещения между складами |
 
-### Миграции
+### Миграции (21)
 
-| Миграция | Описание |
-|----------|----------|
-| `InitialCreate` | Начальная структура |
-| `AddWarehouseAndTransactions` | Склад и транзакции |
-| `AddComplectationStatusAndFullyShippedDate` | Статусы комплектаций |
-| `AddIdentityTables` | Identity |
-| `AddCorrectionTransaction` | Корректировки |
-| `AddIsIgnoredToComplectation` | Флаг игнорирования |
-| `AddUserIdToTransactions` | UserID в транзакциях |
+`InitialCreate` → `AddWarehouseAndTransactions` → `AddComplectationStatus...` → `AddIdentityTables` →
+`AddCorrectionTransaction` → `AddIsIgnoredToComplectation` → `AddUserIdToTransactions` →
+`MakeShippingTransactionPositionOptional` → `AddPartPlanning` → `AddProductionPlanning` →
+`AddReceiptSource` → `AddPlannedOperationActualQuantity` → `AddOperationProgress` →
+`AddOperationGroups` → `AddAssemblies` → `AddBalancingSupport` → `AddBrigadeWarehouses` →
+`AddBrigadeStockKind` → `AddReceiptSupplier` → `AddPlanItemPriority`
 
 ---
 
 ## ⚙️ Конфигурация
 
-### appsettings.json
-
 ```json
 {
   "ConnectionStrings": {
     "DefaultConnection": "Data Source=ComplectGroup.db"
-  },
-  "Kestrel": {
-    "Endpoints": {
-      "Http": {
-        "Url": "http://localhost:5215"
-      }
-    }
-  },
-  "Logging": {
-    "LogLevel": {
-      "Default": "Information",
-      "Microsoft.AspNetCore": "Warning"
-    }
   }
 }
 ```
 
+При старте автоматически: применяются миграции → включается `PRAGMA journal_mode=WAL`
+и `busy_timeout=5000` → при пустой базе создаются пользователи.
+
 ---
 
-## 🧪 Разработка
+## 🔌 API
 
-### Соглашения по коду
+Swagger в режиме разработки: **http://localhost:5215/swagger**
 
-- **Nullable reference types**: Включены
-- **Implicit usings**: Включены
-- **Язык**: C# 12 (.NET 8)
-
-### Структура слоёв
-
-1. **Domain** — только сущности, без зависимостей
-2. **Application** — бизнес-логика, интерфейсы
-3. **Infrastructure** — реализация, EF Core
-4. **Web** — контроллеры, представления
+| Контроллер | Описание |
+|------------|----------|
+| `ApiChaptersController` | Разделы |
+| `ApiComplectationsController` | Комплектации |
+| `ApiPartsController` | Детали |
 
 ---
 
@@ -321,40 +299,25 @@ Swagger доступен в режиме разработки по адресу:
 
 ![Главная страница](Screenshot.png)
 
+Больше скриншотов — в [инструкции пользователя](Документация/Инструкция/README.md).
+
 ---
 
 ## 🤝 Вклад в проект
 
 1. Создайте форк репозитория
-2. Создайте ветку для вашей функции (`git checkout -b feature/AmazingFeature`)
-3. Закоммитьте ваши изменения (`git commit -m 'Add some AmazingFeature'`)
-4. Отправьте в ветку (`git push origin feature/AmazingFeature`)
-5. Откройте Pull Request
+2. Создайте ветку (`git checkout -b feature/AmazingFeature`)
+3. Закоммитьте изменения (`git commit -m 'Add some AmazingFeature'`)
+4. Отправьте (`git push origin feature/AmazingFeature`) и откройте Pull Request
 
 ---
 
 ## 📄 Лицензия
 
-Этот проект распространяется под лицензией MIT. См. файл [LICENSE](LICENSE) для подробностей.
-
----
-
-## 📞 Контакты
-
-**ComplectGroup** — Система управления комплектациями
-
-Разработано с ❤️ для эффективного управления складом
-
----
-
-## 🙏 Благодарности
-
-- [.NET Team](https://dotnet.microsoft.com/) за отличный фреймворк
-- [EPPlus](https://epplussoftware.com/) за работу с Excel
-- [Bootstrap](https://getbootstrap.com/) за красивый UI
+MIT. См. [LICENSE](LICENSE).
 
 ---
 
 <p align="center">
-  <strong>🪐 ComplectGroup — Управление комплектациями стало проще!</strong>
+  <strong>🪐 Сатурн — от заказа клиента до готовой продукции!</strong>
 </p>
