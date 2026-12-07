@@ -480,6 +480,10 @@
     // Отрисовка одной строки
     function renderReceiptRow(item, index) {
         const value = item.receiptQuantity > 0 ? item.receiptQuantity : 0;
+        // Нужный остаток: требуемо минус уже отгружено. Меньше — склад подсвечиваем красным.
+        const stillNeeded = Math.max(0, (item.requiredQuantity || 0) - (item.alreadyShipped ?? 0));
+        const stock = item.warehouseQuantity ?? 0;
+        const stockClass = stock < stillNeeded ? 'bg-danger' : 'bg-success';
 
         return `
             <tr>
@@ -487,7 +491,7 @@
                 <td>${escapeHtml(item.partName || '')}</td>
                 <td class="text-center"><strong>${item.requiredQuantity}</strong></td>
                 <td class="text-center bg-info text-white"><strong>${item.alreadyShipped ?? 0}</strong></td>
-                <td class="text-center bg-success text-white"><strong>${item.warehouseQuantity ?? 0}</strong></td>
+                <td class="text-center ${stockClass}" title="На складе: ${stock} шт, осталось отгрузить: ${stillNeeded} шт"><strong>${stock}</strong></td>
                 <td class="text-center">
                     <div class="d-flex align-items-center justify-content-center gap-2">
                         <input type="number" class="form-control form-control-sm receipt-quantity"

@@ -32,8 +32,12 @@
                         <th>Название</th>
                         <th>Описание</th>
                         <th>Активна</th>
+                        <th class="text-center">Человек</th>
+                        <th class="text-center">Смен в сутки</th>
+                        <th class="text-center">Смена, мин</th>
+                        <th class="text-center">Раб. дней в неделю</th>
+                        <th>Передел</th>
                         <th>Операций</th>
-                        <th>Нормо-часы</th>
                         <th>Действия</th>
                     </tr>
                 </thead>
@@ -43,7 +47,7 @@
                         <tr>
                             <td>@brigade.Id</td>
                             <td>@brigade.Name</td>
-                            <td>@(string.IsNullOrWhiteSpace(brigade.Description) ? "-" : brigade.Description)</td>
+                            <td class="small">@(string.IsNullOrWhiteSpace(brigade.Description) ? "-" : brigade.Description)</td>
                             <td>
                                 @if (brigade.IsActive)
                                 {
@@ -54,8 +58,15 @@
                                     <span class="badge bg-secondary">Нет</span>
                                 }
                             </td>
-                            <td>@brigade.OperationsCount</td>
-                            <td>@brigade.TotalPlannedHours.ToString("0.###")</td>
+                            <td class="text-center">@brigade.Headcount</td>
+                            <td class="text-center">@brigade.ShiftsPerDay</td>
+                            <td class="text-center">@brigade.ShiftMinutes</td>
+                            <td class="text-center">@brigade.WorkingDaysPerWeek</td>
+                            <td>@(string.IsNullOrWhiteSpace(brigade.OperationGroupName) ? "—" : brigade.OperationGroupName)</td>
+                            <td>
+                                <div>@brigade.OperationsCount</div>
+                                <div class="small text-muted">@brigade.TotalPlannedHours.ToString("0.###") н/ч</div>
+                            </td>
                             <td>
                                 <a asp-action="EditBrigade" asp-route-id="@brigade.Id"
                                    class="btn btn-sm btn-warning">Редактировать</a>
