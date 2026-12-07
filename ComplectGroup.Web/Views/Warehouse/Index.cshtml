@@ -103,6 +103,7 @@
                     <th class="text-center">Зарезервировано</th>
                     <th class="text-center">Всего</th>
                     <th>Последнее изменение</th>
+                    <th></th>
                 </tr>
             </thead>
             <tbody>
@@ -115,6 +116,11 @@
                         <td class="text-center"><span class="badge bg-warning">@item.ReservedQuantity</span></td>
                         <td class="text-center"><strong>@item.TotalQuantity</strong></td>
                         <td>@item.LastModifiedDate.ToString("dd.MM.yyyy HH:mm")</td>
+                        <td class="text-nowrap">
+                            <a asp-action="PartMovement" asp-route-partId="@item.Part.Id"
+                               class="btn btn-sm btn-outline-secondary"
+                               title="Карточка движения детали: приёмки и отгрузки">Движения</a>
+                        </td>
                     </tr>
                 }
             </tbody>

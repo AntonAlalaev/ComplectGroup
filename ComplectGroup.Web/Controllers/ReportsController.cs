@@ -200,6 +200,96 @@ public class ReportsController : Controller
         }
     }
 
+    /// <summary>
+    /// Экспорт отчёта «Потребность и дефицит» в Excel.
+    /// </summary>
+    [HttpGet]
+    public async Task<IActionResult> DeficitExport(
+        int[] complectationIds,
+        int[] chapterIds,
+        bool onlyDeficit = true,
+        CancellationToken cancellationToken = default)
+    {
+        try
+        {
+            var filter = new BalanceFilterDto
+            {
+                PlanPeriodStart = DateTime.Today,
+                PlanPeriodEnd = DateTime.Today.AddDays(13),
+                ComplectationIds = complectationIds.ToList(),
+                ChapterIds = chapterIds.ToList(),
+                OnlyDeficit = onlyDeficit
+            };
+
+            var result = await _balancingService.BuildAsync(filter, cancellationToken);
+
+            using var package = new OfficeOpenXml.ExcelPackage();
+            var ws = package.Workbook.Worksheets.Add("Дефицит");
+
+            ws.Cells[1, 1].Value = "Потребность и дефицит";
+            ws.Cells[1, 1].Style.Font.Bold = true;
+            ws.Cells[1, 1].Style.Font.Size = 14;
+            ws.Cells[2, 1].Value = $"Дата формирования: {DateTime.Today:dd.MM.yyyy}";
+
+            var headers = new[]
+            {
+                "Комплектация", "Дата отгрузки", "Деталь", "Раздел",
+                "Потребность, шт", "На складе, шт", "Уже в планах, шт", "Дефицит, шт", "Просрочка"
+            };
+            for (var c = 0; c < headers.Length; c++)
+                ws.Cells[4, c + 1].Value = headers[c];
+            using (var range = ws.Cells[4, 1, 4, headers.Length])
+            {
+                range.Style.Font.Bold = true;
+                range.Style.Fill.PatternType = OfficeOpenXml.Style.ExcelFillStyle.Solid;
+                range.Style.Fill.BackgroundColor.SetColor(System.Drawing.Color.FromArgb(248, 249, 250));
+            }
+
+            var row = 5;
+            foreach (var r in result.Rows)
+            {
+                var isOverdue = r.ShippingDate.ToDateTime(TimeOnly.MinValue) < DateTime.Today && r.RowDeficit > 0;
+
+                ws.Cells[row, 1].Value = r.ComplectationNumber;
+                ws.Cells[row, 2].Value = r.ShippingDate.ToString("dd.MM.yyyy");
+                ws.Cells[row, 3].Value = r.PartName;
+                ws.Cells[row, 4].Value = r.ChapterName;
+                ws.Cells[row, 5].Value = r.RemainingQuantity;
+                ws.Cells[row, 6].Value = r.WarehouseQuantity;
+                ws.Cells[row, 7].Value = r.AlreadyPlannedQuantity > 0 ? r.AlreadyPlannedQuantity : 0;
+                ws.Cells[row, 8].Value = r.RowDeficit;
+                ws.Cells[row, 9].Value = isOverdue ? "да" : string.Empty;
+
+                if (isOverdue)
+                    ws.Cells[row, 1, row, headers.Length].Style.Font.Color.SetColor(System.Drawing.Color.Firebrick);
+
+                row++;
+            }
+
+            // Итоги.
+            ws.Cells[row, 4].Value = "Итого:";
+            ws.Cells[row, 4].Style.Font.Bold = true;
+            ws.Cells[row, 5].Value = result.Rows.Sum(x => x.RemainingQuantity);
+            ws.Cells[row, 8].Value = result.Rows.Sum(x => x.RowDeficit);
+            ws.Cells[row, 8].Style.Font.Bold = true;
+
+            ws.Cells[ws.Dimension.Address].AutoFitColumns();
+            ws.Cells[5, 5, row, 8].Style.HorizontalAlignment =
+                OfficeOpenXml.Style.ExcelHorizontalAlignment.Right;
+
+            var bytes = package.GetAsByteArray();
+            return File(bytes,
+                "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
+                $"deficit-{DateTime.Today:yyyyMMdd}.xlsx");
+        }
+        catch (Exception ex)
+        {
+            _logger.LogError(ex, "Ошибка при экспорте отчёта «Потребность и дефицит»");
+            TempData["Error"] = "Ошибка при экспорте отчёта";
+            return RedirectToAction(nameof(Deficit));
+        }
+    }
+
     private static (DateTime Start, DateTime End) ResolvePeriod(DateTime? from, DateTime? to)
     {
         var start = (from ?? DateTime.Today.AddDays(-6)).Date;

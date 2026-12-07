@@ -219,6 +219,82 @@ public class ProductionPlansController : Controller
         return RedirectToAction(nameof(Details), new { id = planId });
     }
 
+    /// <summary>
+    /// Экспорт плана в Excel (план по бригадам и операциям).
+    /// </summary>
+    [HttpGet]
+    public async Task<IActionResult> ExportPlan(int planId, CancellationToken cancellationToken)
+    {
+        try
+        {
+            var plan = await _planService.GetByIdAsync(planId, cancellationToken);
+
+            using var package = new OfficeOpenXml.ExcelPackage();
+            var ws = package.Workbook.Worksheets.Add($"План #{plan.Id}");
+
+            ws.Cells[1, 1].Value = $"Производственный план #{plan.Id}";
+            ws.Cells[1, 1].Style.Font.Bold = true;
+            ws.Cells[1, 1].Style.Font.Size = 14;
+            ws.Cells[2, 1].Value = $"Период: {plan.PeriodStart:dd.MM.yyyy} – {plan.PeriodEnd:dd.MM.yyyy} · Статус: {plan.Status}";
+
+            var headers = new[]
+            {
+                "Деталь", "Раздел", "Комплектация", "Дата отгрузки", "Приоритет",
+                "Бригада", "Операция", "№",
+                "План, шт", "План, ч", "Факт, шт", "Факт, ч", "Остаток, шт", "Статус"
+            };
+            for (var c = 0; c < headers.Length; c++)
+                ws.Cells[4, c + 1].Value = headers[c];
+            using (var range = ws.Cells[4, 1, 4, headers.Length])
+            {
+                range.Style.Font.Bold = true;
+                range.Style.Fill.PatternType = OfficeOpenXml.Style.ExcelFillStyle.Solid;
+                range.Style.Fill.BackgroundColor.SetColor(System.Drawing.Color.FromArgb(248, 249, 250));
+            }
+
+            var row = 5;
+            foreach (var item in plan.Items.OrderBy(i => i.Priority).ThenBy(i => i.ShipmentDate))
+            {
+                foreach (var op in item.PlannedOperations)
+                {
+                    ws.Cells[row, 1].Value = item.PartName;
+                    ws.Cells[row, 2].Value = item.ChapterName;
+                    ws.Cells[row, 3].Value = item.ComplectationNumber ?? string.Empty;
+                    ws.Cells[row, 4].Value = item.ShipmentDate?.ToString("dd.MM.yyyy") ?? string.Empty;
+                    ws.Cells[row, 5].Value = item.Priority switch
+                    {
+                        1 => "срочно",
+                        3 => "низкий",
+                        _ => "обычный"
+                    };
+                    ws.Cells[row, 6].Value = op.BrigadeName;
+                    ws.Cells[row, 7].Value = $"{op.OperationTypeCode} — {op.OperationTypeName}";
+                    ws.Cells[row, 8].Value = op.Id;
+                    ws.Cells[row, 9].Value = op.PlannedQuantity;
+                    ws.Cells[row, 10].Value = op.PlannedHours;
+                    ws.Cells[row, 11].Value = op.ActualQuantity ?? 0;
+                    ws.Cells[row, 12].Value = op.ActualHours ?? 0;
+                    ws.Cells[row, 13].Value = Math.Max(0, op.PlannedQuantity - (op.ActualQuantity ?? 0));
+                    ws.Cells[row, 14].Value = op.Status;
+                    row++;
+                }
+            }
+
+            ws.Cells[ws.Dimension.Address].AutoFitColumns();
+
+            var bytes = package.GetAsByteArray();
+            return File(bytes,
+                "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
+                $"plan-{plan.Id}-{DateTime.Today:yyyyMMdd}.xlsx");
+        }
+        catch (Exception ex)
+        {
+            _logger.LogError(ex, "Ошибка при экспорте плана {PlanId}", planId);
+            TempData["Error"] = "Ошибка при экспорте плана";
+            return RedirectToAction(nameof(Details), new { id = planId });
+        }
+    }
+
     [HttpPost]
     [ValidateAntiForgeryToken]
     public async Task<IActionResult> Close(int planId, bool allowIncomplete, CancellationToken cancellationToken)

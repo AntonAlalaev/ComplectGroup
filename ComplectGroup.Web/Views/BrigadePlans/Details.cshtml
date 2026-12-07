@@ -22,6 +22,7 @@
             </div>
         </div>
         <div class="d-flex gap-2">
+            <a asp-action="Today" asp-route-id="@Model.BrigadeId" class="btn btn-success">👷 Мой день</a>
             <a asp-action="Index" asp-route-from="@from" asp-route-to="@to" class="btn btn-outline-secondary">К списку бригад</a>
             <a asp-controller="ProductionPlans" asp-action="Index" class="btn btn-outline-secondary">Планы производства</a>
         </div>

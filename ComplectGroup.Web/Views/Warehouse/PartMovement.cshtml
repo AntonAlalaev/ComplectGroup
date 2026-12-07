@@ -1,0 +1,97 @@
+@model ComplectGroup.Web.Models.WarehousePartMovementViewModel
+@{
+    ViewData["Title"] = $"Движение: {Model.PartName}";
+}
+
+<div class="container mt-4">
+    <div class="d-flex justify-content-between align-items-center mb-3">
+        <div>
+            <h1 class="mb-0">📦 @Model.PartName</h1>
+            <div class="text-muted">Карточка движения детали на складе: приёмки и отгрузки одним списком</div>
+        </div>
+        <a asp-action="Index" class="btn btn-secondary">Назад на склад</a>
+    </div>
+
+    <div class="row g-3 mb-4">
+        <div class="col-md-3">
+            <div class="card h-100">
+                <div class="card-body py-3">
+                    <div class="text-muted small">Доступно</div>
+                    <div class="fs-3 fw-semibold text-success">@Model.AvailableQuantity</div>
+                </div>
+            </div>
+        </div>
+        <div class="col-md-3">
+            <div class="card h-100">
+                <div class="card-body py-3">
+                    <div class="text-muted small">Зарезервировано</div>
+                    <div class="fs-3 fw-semibold text-warning">@Model.ReservedQuantity</div>
+                </div>
+            </div>
+        </div>
+        <div class="col-md-3">
+            <div class="card h-100">
+                <div class="card-body py-3">
+                    <div class="text-muted small">Всего</div>
+                    <div class="fs-3 fw-semibold">@(Model.AvailableQuantity + Model.ReservedQuantity)</div>
+                </div>
+            </div>
+        </div>
+        <div class="col-md-3">
+            <div class="card h-100">
+                <div class="card-body py-3">
+                    <div class="text-muted small">Раздел</div>
+                    <div class="fs-5 fw-semibold pt-2">@Model.ChapterName</div>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    @if (Model.Entries.Count == 0)
+    {
+        <div class="alert alert-info">Движений по детали не зафиксировано.</div>
+    }
+    else
+    {
+        <div class="card">
+            <div class="card-header d-flex justify-content-between align-items-center">
+                <span class="fw-semibold">Записей: @Model.Entries.Count</span>
+                <span class="text-muted small">корректировки пересортицы не включены</span>
+            </div>
+            <div class="card-body p-0">
+                <div class="table-responsive" style="max-height: 65vh; overflow: auto;">
+                    <table class="table table-sm table-hover align-middle mb-0">
+                        <thead class="table-light">
+                            <tr>
+                                <th>Дата</th>
+                                <th>Операция</th>
+                                <th class="text-end">Приход</th>
+                                <th class="text-end">Расход</th>
+                                <th class="text-end">Остаток после</th>
+                                <th>Детали</th>
+                                <th>Кто</th>
+                            </tr>
+                        </thead>
+                        <tbody>
+                            @foreach (var e in Model.Entries)
+                            {
+                                var isReceipt = e.Type == "Приход";
+                                <tr>
+                                    <td class="text-nowrap small">@e.Date.ToString("dd.MM.yyyy HH:mm")</td>
+                                    <td>
+                                        <span class="badge @(isReceipt ? "bg-success" : "bg-primary")">@e.Type</span>
+                                    </td>
+                                    <td class="text-end text-success fw-semibold">@(e.QuantityDelta > 0 ? $"+{e.QuantityDelta}" : "")</td>
+                                    <td class="text-end text-danger fw-semibold">@(e.QuantityDelta < 0 ? (-e.QuantityDelta).ToString() : "")</td>
+                                    <td class="text-end fw-semibold">@e.BalanceAfter</td>
+                                    <td class="small">@e.Details</td>
+                                    <td><span class="badge bg-info text-dark">👤 @e.UserName</span></td>
+                                </tr>
+                            }
+                        </tbody>
+                    </table>
+                </div>
+            </div>
+        </div>
+    }
+</div>

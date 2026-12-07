@@ -25,6 +25,7 @@
             }
         </div>
         <div class="col-md-4 text-end">
+            <a asp-action="ExportPlan" asp-route-planId="@Model.Id" class="btn btn-outline-success" title="Скачать план в Excel">⬇ Excel</a>
             <a asp-action="Index" class="btn btn-secondary">Назад</a>
             @if (Model.StatusCode == 0)
             {

@@ -2,6 +2,7 @@
 @{
     ViewData["Title"] = "Потребность и дефицит";
     var today = DateTime.Today;
+    var onlyDeficit = true;
     var totalDemand = Model.Rows.Sum(r => r.RemainingQuantity);
     var totalStock = Model.Rows.Sum(r => r.WarehouseQuantity);
     var totalDeficit = Model.Rows.Sum(r => r.RowDeficit);
@@ -18,6 +19,7 @@
         <div class="d-flex gap-2">
             <a asp-action="Dashboard" class="btn btn-outline-secondary">Дашборд</a>
             <a asp-controller="Balancing" asp-action="Index" class="btn btn-primary">Открыть балансировку</a>
+            <a asp-action="DeficitExport" asp-route-onlyDeficit="@onlyDeficit" class="btn btn-success">⬇ Excel</a>
         </div>
     </div>
 

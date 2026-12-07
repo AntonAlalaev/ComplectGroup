@@ -168,6 +168,85 @@ public class WarehouseController : Controller
 
     // ===== ИСТОРИЯ ПРИЁМОК =====
     [AllowAnonymous]
+    // ===== ДВИЖЕНИЕ ПО ДЕТАЛИ =====
+    /// <summary>
+    /// Единая карточка движения детали: приёмки и отгрузки одним списком
+    /// с бегущим остатком.
+    /// </summary>
+    [HttpGet]
+    public async Task<IActionResult> PartMovement(int partId, CancellationToken ct)
+    {
+        var item = await _warehouseService.GetWarehouseItemAsync(partId, ct);
+        if (item == null)
+        {
+            TempData["Error"] = "Деталь отсутствует на складе";
+            return RedirectToAction(nameof(Index));
+        }
+
+        var receipts = await _warehouseService.GetReceiptHistoryByPartAsync(partId, ct);
+        var shippings = await _warehouseService.GetShippingHistoryByPartAsync(partId, ct);
+
+        var entries = new List<(DateTime Date, string Type, int Delta, string Details, string UserId)>();
+
+        foreach (var r in receipts)
+        {
+            var source = r.Source switch
+            {
+                Domain.Entities.ReceiptSource.FromPlan =>
+                    $"Из плана #{r.ProductionPlanId}",
+                Domain.Entities.ReceiptSource.Transfer => "Перемещение",
+                Domain.Entities.ReceiptSource.Correction => "Корректировка",
+                _ => string.IsNullOrWhiteSpace(r.Supplier)
+                    ? "Покупка / ввод остатков"
+                    : $"Покупка · {r.Supplier}"
+            };
+
+            var details = string.IsNullOrWhiteSpace(r.Notes) ? source : $"{source}; {r.Notes}";
+            entries.Add((r.ReceiptDate, "Приход", r.Quantity, details, r.UserId));
+        }
+
+        foreach (var s in shippings)
+        {
+            var details = string.IsNullOrWhiteSpace(s.Notes) ? "Отгрузка" : s.Notes;
+            entries.Add((s.ShippingDate, "Отгрузка", -s.Quantity, details, s.UserId));
+        }
+
+        var ordered = entries.OrderBy(e => e.Date).ThenBy(e => e.Type).ToList();
+
+        var model = new WarehousePartMovementViewModel
+        {
+            PartId = item.Part.Id,
+            PartName = item.Part.Name,
+            ChapterName = item.Part.Chapter.Name,
+            AvailableQuantity = item.AvailableQuantity,
+            ReservedQuantity = item.ReservedQuantity
+        };
+
+        var balance = 0;
+        foreach (var e in ordered)
+        {
+            balance += e.Delta;
+            var user = string.IsNullOrWhiteSpace(e.UserId)
+                ? "—"
+                : (await _userManager.FindByIdAsync(e.UserId))?.UserName ?? e.UserId;
+
+            model.Entries.Add(new WarehousePartMovementViewModel.Entry
+            {
+                Date = e.Date,
+                Type = e.Type,
+                QuantityDelta = e.Delta,
+                BalanceAfter = balance,
+                Details = e.Details,
+                UserName = user
+            });
+        }
+
+        model.Entries.Reverse(); // свежие сверху
+        ViewBag.PartId = partId;
+
+        return View(model);
+    }
+
     public async Task<IActionResult> ReceiptHistory(int? partId, int pageNumber = 1, CancellationToken ct = default)
     {
         try

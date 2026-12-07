@@ -91,6 +91,33 @@ public class BrigadePlansController : Controller
         }
     }
 
+    /// <summary>
+    /// Упрощённый вид для бригадира: операции на сегодня и быстрый ввод выработки.
+    /// </summary>
+    [HttpGet]
+    public async Task<IActionResult> Today(int id, CancellationToken cancellationToken)
+    {
+        try
+        {
+            var plan = await _brigadePlanService.GetBrigadePlanAsync(
+                id, DateTime.Today, DateTime.Today, includeCompleted: false, cancellationToken);
+
+            ViewBag.Today = DateTime.Today.ToString("yyyy-MM-dd");
+            return View(plan);
+        }
+        catch (KeyNotFoundException ex)
+        {
+            TempData["Error"] = ex.Message;
+            return RedirectToAction(nameof(Index));
+        }
+        catch (Exception ex)
+        {
+            _logger.LogError(ex, "Ошибка при загрузке «Мой день» для бригады {BrigadeId}", id);
+            TempData["Error"] = "Ошибка при загрузке сменного задания";
+            return RedirectToAction(nameof(Index));
+        }
+    }
+
     [HttpPost]
     [ValidateAntiForgeryToken]
     public async Task<IActionResult> AddProgress(

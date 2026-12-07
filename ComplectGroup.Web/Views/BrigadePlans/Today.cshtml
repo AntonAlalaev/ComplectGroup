@@ -1,0 +1,145 @@
+@model ComplectGroup.Application.DTOs.BrigadePlanDto
+@{
+    ViewData["Title"] = $"Мой день — {Model.BrigadeName}";
+    var today = ViewBag.Today as string ?? DateTime.Today.ToString("yyyy-MM-dd");
+    var returnUrl = Url.Action("Today", new { id = Model.BrigadeId });
+}
+
+<div class="container mt-4">
+    <div class="d-flex justify-content-between align-items-center mb-3">
+        <div>
+            <h1 class="mb-0">👷 @Model.BrigadeName — смена @DateTime.Today.ToString("dd.MM.yyyy")</h1>
+            <div class="text-muted">Мой день: текущие операции и быстрый ввод выработки</div>
+        </div>
+        <a asp-action="Details" asp-route-id="@Model.BrigadeId" class="btn btn-outline-secondary">
+            Полная карточка бригады
+        </a>
+    </div>
+
+    @if (TempData["Success"] != null)
+    {
+        <div class="alert alert-success alert-dismissible fade show">@TempData["Success"]</div>
+    }
+    @if (TempData["Error"] != null)
+    {
+        <div class="alert alert-danger alert-dismissible fade show">@TempData["Error"]</div>
+    }
+
+    @if (Model.Operations.Count == 0)
+    {
+        <div class="alert alert-success">
+            🎉 На сегодня незавершённых операций нет. Отличная работа!
+        </div>
+    }
+
+    <div class="row g-3">
+        @foreach (var op in Model.Operations)
+        {
+            var canWork = !op.IsFirstOperation && op.AvailableInput <= 0;
+            <div class="col-lg-6">
+                <div class="card h-100 @(canWork ? "border-warning" : "")">
+                    <div class="card-header d-flex justify-content-between align-items-center">
+                        <span>
+                            <span class="badge bg-primary me-1">#@op.PlanId</span>
+                            <strong>@op.PartName</strong>
+                            @if (op.Priority == 1)
+                            {
+                                <span class="badge bg-danger ms-1">Срочно</span>
+                            }
+                        </span>
+                        <span class="badge bg-secondary">@op.Status</span>
+                    </div>
+                    <div class="card-body">
+                        <div class="row text-center mb-2">
+                            <div class="col">
+                                <div class="text-muted small">План</div>
+                                <div class="fs-5 fw-semibold">@op.PlannedQuantity шт</div>
+                                <div class="small text-muted">@op.PlannedHours.ToString("0.##") ч</div>
+                            </div>
+                            <div class="col">
+                                <div class="text-muted small">Сделано</div>
+                                <div class="fs-5 fw-semibold text-success">@op.ActualQuantity шт</div>
+                                <div class="small text-muted">@op.ActualHours.ToString("0.##") ч</div>
+                            </div>
+                            <div class="col">
+                                <div class="text-muted small">Осталось</div>
+                                <div class="fs-5 fw-semibold @(op.RemainingQuantity > 0 ? "text-warning" : "text-success")">@op.RemainingQuantity шт</div>
+                                <div class="small text-muted">@op.OperationTypeCode · №@op.SequenceNumber</div>
+                            </div>
+                            <div class="col">
+                                <div class="text-muted small">@(op.IsFirstOperation ? "Заготовка" : "На складе")</div>
+                                <div class="fs-5 fw-semibold">@(op.IsFirstOperation ? "—" : $"{op.AvailableInput} шт")</div>
+                                @if (op.IsFinalOperation)
+                                {
+                                    <div class="small text-muted">ГП: @op.StockQuantity</div>
+                                }
+                            </div>
+                        </div>
+
+                        @if (!op.IsFirstOperation && op.AvailableInput <= 0)
+                        {
+                            <div class="alert alert-warning py-1 mb-2 small">
+                                ⏳ Полуфабрикаты ещё не переданы с предыдущего передела
+                            </div>
+                        }
+
+                        <form method="post" asp-action="AddProgress" class="row g-2 align-items-end">
+                            @Html.AntiForgeryToken()
+                            <input type="hidden" name="planId" value="@op.PlanId" />
+                            <input type="hidden" name="operationId" value="@op.PlannedOperationId" />
+                            <input type="hidden" name="entryDate" value="@today" />
+                            <input type="hidden" name="returnUrl" value="@returnUrl" />
+                            <div class="col-3">
+                                <label class="form-label small mb-0">Шт</label>
+                                <input type="number" name="quantity" min="0" step="1" value="0" class="form-control" />
+                            </div>
+                            <div class="col-3">
+                                <label class="form-label small mb-0">Часы</label>
+                                <input type="number" name="hours" min="0" step="0.01" value="0" class="form-control" />
+                            </div>
+                            <div class="col-4">
+                                <label class="form-label small mb-0">Примечание</label>
+                                <input type="text" name="notes" class="form-control" placeholder="смена" />
+                            </div>
+                            <div class="col-2">
+                                <button type="submit" class="btn btn-success w-100">+ Внести</button>
+                            </div>
+                        </form>
+
+                        @if (op.IsFinalOperation && op.StockQuantity > 0)
+                        {
+                            <form method="post" asp-action="Handover" class="d-flex gap-2 align-items-end mt-2 pt-2 border-top"
+                                  onsubmit="return confirm('Сдать готовые детали на склад ГП?');">
+                                @Html.AntiForgeryToken()
+                                <input type="hidden" name="planId" value="@op.PlanId" />
+                                <input type="hidden" name="operationId" value="@op.PlannedOperationId" />
+                                <input type="hidden" name="returnUrl" value="@returnUrl" />
+                                <div class="col-4">
+                                    <label class="form-label small mb-0">Сдать на склад ГП, шт</label>
+                                    <input type="number" name="quantity" min="1" max="@op.StockQuantity"
+                                           value="@op.StockQuantity" class="form-control" />
+                                </div>
+                                <div class="col-4">
+                                    <button type="submit" class="btn btn-outline-success w-100">📦 Сдать</button>
+                                </div>
+                                <div class="col-4">
+                                    <span class="text-muted small">доступно @op.StockQuantity шт</span>
+                                </div>
+                            </form>
+                        }
+
+                        @if (op.ProgressEntries.Count > 0)
+                        {
+                            <div class="small text-muted mt-2">
+                                Сегодня уже внесено:
+                                @string.Join("; ", op.ProgressEntries
+                                    .Where(e => e.EntryDate == DateTime.Today)
+                                    .Select(e => $"{e.Quantity} шт / {e.Hours:0.##} ч"))
+                            </div>
+                        }
+                    </div>
+                </div>
+            </div>
+        }
+    </div>
+</div>

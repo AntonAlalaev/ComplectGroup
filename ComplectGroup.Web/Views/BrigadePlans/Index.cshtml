@@ -91,7 +91,10 @@
                                 @b.StockQuantity
                                 <span class="text-muted small">/ @b.StockPositions поз.</span>
                             </td>
-                            <td class="text-end">
+                            <td class="text-end text-nowrap">
+                                <a asp-action="Today" asp-route-id="@b.BrigadeId"
+                                   class="btn btn-sm btn-outline-success"
+                                   title="Сменное задание и быстрый ввод выработки">Мой день</a>
                                 <a asp-action="Details" asp-route-id="@b.BrigadeId"
                                    asp-route-from="@from" asp-route-to="@to"
                                    class="btn btn-sm btn-primary">Открыть план</a>
