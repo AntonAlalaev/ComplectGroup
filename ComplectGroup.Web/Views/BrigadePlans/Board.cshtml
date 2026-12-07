@@ -1,0 +1,148 @@
+@model ComplectGroup.Web.Models.ShiftBoardViewModel
+@{
+    ViewData["Title"] = "Сменный планшет цеха";
+    var date = ViewBag.Date as string ?? Model.Date.ToString("yyyy-MM-dd");
+}
+
+<div class="container-fluid mt-4">
+    <div class="d-flex justify-content-between align-items-center mb-3">
+        <div>
+            <h1 class="mb-0">📋 Сменный планшет цеха</h1>
+            <div class="text-muted">Мой день всех бригад одним экраном: что в работе, что заблокировано, что внесено</div>
+        </div>
+        <div class="d-flex gap-2">
+            <a asp-action="Index" class="btn btn-outline-secondary">К списку бригад</a>
+            <a asp-controller="Reports" asp-action="Complectations" class="btn btn-outline-primary">Прогресс по заказам</a>
+        </div>
+    </div>
+
+    <form method="get" asp-action="Board" class="row g-2 align-items-end mb-3">
+        <div class="col-md-2">
+            <label class="form-label small mb-1">Дата смены</label>
+            <input type="date" name="date" value="@date" class="form-control" />
+        </div>
+        <div class="col-md-2">
+            <button type="submit" class="btn btn-primary w-100">Показать</button>
+        </div>
+    </form>
+
+    <div class="row g-3 mb-4">
+        <div class="col-lg-2 col-md-4">
+            <div class="card h-100">
+                <div class="card-body py-3">
+                    <div class="text-muted small">Операций в работе</div>
+                    <div class="fs-3 fw-semibold">@Model.OperationsTotal</div>
+                </div>
+            </div>
+        </div>
+        <div class="col-lg-2 col-md-4">
+            <div class="card h-100 @(Model.OperationsBlocked > 0 ? "border-danger" : "")">
+                <div class="card-body py-3">
+                    <div class="text-muted small">Заблокировано (нет входа)</div>
+                    <div class="fs-3 fw-semibold @(Model.OperationsBlocked > 0 ? "text-danger" : "text-success")">@Model.OperationsBlocked</div>
+                </div>
+            </div>
+        </div>
+        <div class="col-lg-2 col-md-4">
+            <div class="card h-100 @(Model.OperationsPriority1 > 0 ? "border-danger" : "")">
+                <div class="card-body py-3">
+                    <div class="text-muted small">Срочных позиций</div>
+                    <div class="fs-3 fw-semibold @(Model.OperationsPriority1 > 0 ? "text-danger" : "")">@Model.OperationsPriority1</div>
+                </div>
+            </div>
+        </div>
+        <div class="col-lg-2 col-md-4">
+            <div class="card h-100 border-success">
+                <div class="card-body py-3">
+                    <div class="text-muted small">Внесено сегодня</div>
+                    <div class="fs-3 fw-semibold text-success">@Model.QuantityAddedToday <span class="fs-6 text-muted">шт</span></div>
+                </div>
+            </div>
+        </div>
+        <div class="col-lg-2 col-md-4">
+            <div class="card h-100">
+                <div class="card-body py-3">
+                    <div class="text-muted small">Правок/удалений сегодня</div>
+                    <div class="fs-3 fw-semibold">@Model.AuditChangesToday</div>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <div class="d-flex overflow-auto pb-2" style="gap: 12px;">
+        @foreach (var brigade in Model.Brigades)
+        {
+            <div class="card flex-shrink-0" style="width: 360px;">
+                <div class="card-header d-flex justify-content-between align-items-center py-2">
+                    <span class="fw-semibold">👷 @brigade.BrigadeName</span>
+                    <span class="d-flex align-items-center gap-1">
+                        @if (brigade.BlockedCount > 0)
+                        {
+                            <span class="badge bg-danger" title="Операций без полуфабрикатов">⛔ @brigade.BlockedCount</span>
+                        }
+                        @if (brigade.QuantityAddedToday > 0)
+                        {
+                            <span class="badge bg-success" title="Внесено выработки сегодня">+@brigade.QuantityAddedToday</span>
+                        }
+                        <span class="badge bg-light text-dark">@brigade.OperationsCount оп.</span>
+                    </span>
+                </div>
+                <div class="card-body p-2" style="max-height: 60vh; overflow-y: auto;">
+                    @foreach (var plan in brigade.Plans)
+                    {
+                        foreach (var op in plan.Operations)
+                        {
+                            var blocked = !op.IsFirstOperation && op.AvailableInput <= 0;
+                            var urgent = op.Priority == 1;
+                            <div class="border rounded p-2 mb-2 @(blocked ? "bg-light" : "")"
+                                 style="@(urgent ? "border-color: #dc3545; border-width: 2px;" : "")">
+                                <div class="d-flex justify-content-between align-items-center mb-1">
+                                    <span>
+                                        @if (urgent)
+                                        {
+                                            <span class="badge bg-danger me-1">Срочно</span>
+                                        }
+                                        <strong class="small">@op.PartName</strong>
+                                    </span>
+                                    <span class="badge bg-secondary">@op.Status</span>
+                                </div>
+                                <div class="small text-muted">@op.OperationTypeCode · №@op.SequenceNumber · план #@op.PlanId</div>
+                                <div class="d-flex justify-content-between small mb-1">
+                                    <span>План: <strong>@op.PlannedQuantity</strong> шт</span>
+                                    <span>Сделано: <strong class="text-success">@op.ActualQuantity</strong></span>
+                                    <span>Осталось: <strong class="text-warning">@op.RemainingQuantity</strong></span>
+                                </div>
+                                <div class="d-flex justify-content-between align-items-center">
+                                    <span class="small">
+                                        @if (op.IsFirstOperation)
+                                        {
+                                            <span class="text-muted">заготовка со склада</span>
+                                        }
+                                        else
+                                        {
+                                            <span class="@(blocked ? "text-danger" : "")">вход: @op.AvailableInput шт</span>
+                                        }
+                                    </span>
+                                    <a asp-action="Today" asp-route-id="@brigade.BrigadeId"
+                                       class="btn btn-sm btn-outline-success py-0">внести</a>
+                                </div>
+                            </div>
+                        }
+                    }
+                    @if (brigade.OperationsCount == 0)
+                    {
+                        <div class="text-muted small p-2">Нет операций на сегодня.</div>
+                    }
+                </div>
+                <div class="card-footer py-1 text-center">
+                    <a asp-action="Today" asp-route-id="@brigade.BrigadeId" class="small">Мой день →</a>
+                </div>
+            </div>
+        }
+
+        @if (Model.Brigades.Count == 0)
+        {
+            <div class="alert alert-info w-100">На выбранную дату операций нет ни у одной бригады.</div>
+        }
+    </div>
+</div>

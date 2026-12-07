@@ -1,0 +1,158 @@
+@model ComplectGroup.Application.DTOs.ProductionControlDto
+@{
+    ViewData["Title"] = "Прогресс по заказам";
+    var overdueCount = Model.Complectations.Count(c => c.Status == "Overdue");
+    var deficitCount = Model.Complectations.Count(c => c.Status == "Deficit");
+    var inProgressCount = Model.Complectations.Count(c => c.Status == "InProgress");
+    var readyCount = Model.Complectations.Count(c => c.Status == "ReadyToShip");
+}
+
+<div class="container-fluid mt-4">
+    <div class="d-flex justify-content-between align-items-center mb-3">
+        <div>
+            <h1 class="mb-0">🚦 Прогресс по заказам</h1>
+            <div class="text-muted">Дашборд начальника производства: комплектации в разрезе отгрузки, производства и дефицита</div>
+        </div>
+        <div class="d-flex gap-2">
+            <a asp-action="Dashboard" class="btn btn-outline-secondary">Дашборд</a>
+            <a asp-controller="BrigadePlans" asp-action="Board" class="btn btn-outline-primary">Сменный планшет</a>
+        </div>
+    </div>
+
+    <div class="text-muted small mb-3">Сформировано: @Model.GeneratedAt.ToString("dd.MM.yyyy HH:mm")</div>
+
+    <div class="row g-3 mb-4">
+        <div class="col-lg-2 col-md-4">
+            <div class="card h-100 @(overdueCount > 0 ? "border-danger" : "")">
+                <div class="card-body py-3">
+                    <div class="text-muted small">⏰ Просрочено</div>
+                    <div class="fs-3 fw-semibold @(overdueCount > 0 ? "text-danger" : "text-success")">@overdueCount</div>
+                </div>
+            </div>
+        </div>
+        <div class="col-lg-2 col-md-4">
+            <div class="card h-100 @(deficitCount > 0 ? "border-danger" : "")">
+                <div class="card-body py-3">
+                    <div class="text-muted small">Дефицит без плана</div>
+                    <div class="fs-3 fw-semibold @(deficitCount > 0 ? "text-danger" : "text-success")">@deficitCount</div>
+                </div>
+            </div>
+        </div>
+        <div class="col-lg-2 col-md-4">
+            <div class="card h-100">
+                <div class="card-body py-3">
+                    <div class="text-muted small">В производстве</div>
+                    <div class="fs-3 fw-semibold text-primary">@inProgressCount</div>
+                </div>
+            </div>
+        </div>
+        <div class="col-lg-2 col-md-4">
+            <div class="card h-100 border-success">
+                <div class="card-body py-3">
+                    <div class="text-muted small">Готовы к отгрузке</div>
+                    <div class="fs-3 fw-semibold text-success">@readyCount</div>
+                </div>
+            </div>
+        </div>
+        <div class="col-lg-2 col-md-4">
+            <div class="card h-100">
+                <div class="card-body py-3">
+                    <div class="text-muted small">Полностью отгружено</div>
+                    <div class="fs-3 fw-semibold">@Model.FullyShippedCount</div>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <div class="card">
+        <div class="card-header d-flex justify-content-between align-items-center">
+            <span class="fw-semibold">Заказов в таблице: @Model.Complectations.Count</span>
+            <span class="text-muted small">сортировка: сначала проблемы, затем по дате отгрузки</span>
+        </div>
+        <div class="card-body p-0">
+            @if (Model.Complectations.Count == 0)
+            {
+                <div class="p-3 text-success">🎉 Активных заказов нет — все отгружены.</div>
+            }
+            else
+            {
+                <div class="table-responsive" style="max-height: 65vh; overflow: auto;">
+                    <table class="table table-sm table-hover align-middle mb-0">
+                        <thead class="table-light">
+                            <tr>
+                                <th>Заказ</th>
+                                <th>Заказчик</th>
+                                <th>Отгрузка</th>
+                                <th class="text-center">Позиции</th>
+                                <th class="text-end">Отгружено, шт</th>
+                                <th class="text-end">В планах / выпущено</th>
+                                <th class="text-end">Дефицит без плана</th>
+                                <th>Статус</th>
+                                <th></th>
+                            </tr>
+                        </thead>
+                        <tbody>
+                            @foreach (var c in Model.Complectations)
+                            {
+                                var rowClass = c.Status switch
+                                {
+                                    "Overdue" => "table-danger",
+                                    "Deficit" => "table-warning",
+                                    "ReadyToShip" => "table-success",
+                                    _ => ""
+                                };
+                                var (statusText, statusBadge) = c.Status switch
+                                {
+                                    "Overdue" => ("⏰ Просрочено", "bg-danger"),
+                                    "Deficit" => ("🔴 Дефицит без плана", "bg-danger"),
+                                    "InProgress" => ("🟡 В производстве", "bg-primary"),
+                                    "ReadyToShip" => ("🟢 Готов к отгрузке", "bg-success"),
+                                    _ => (c.Status, "bg-secondary")
+                                };
+                                <tr class="@rowClass">
+                                    <td>
+                                        <a asp-controller="Complectations" asp-action="Details"
+                                           asp-route-id="@c.ComplectationId"
+                                           class="fw-semibold text-decoration-none">@c.Number</a>
+                                    </td>
+                                    <td class="small">@c.Customer</td>
+                                    <td class="text-nowrap">
+                                        @c.ShippingDate.ToString("dd.MM.yyyy")
+                                        <div class="small @(c.DaysLeft < 0 ? "text-danger fw-semibold" : c.DaysLeft <= 3 ? "text-warning" : "text-muted")">
+                                            @(c.DaysLeft < 0 ? $"−{-c.DaysLeft} дн." : $"{c.DaysLeft} дн.")
+                                        </div>
+                                    </td>
+                                    <td class="text-center small text-nowrap">
+                                        @c.PositionsTotal поз.
+                                        <div class="text-muted">🟢@c.PositionsReady 🔴@c.PositionsDeficit</div>
+                                    </td>
+                                    <td class="text-end">@c.ShippedTotal / @(c.DemandRemaining + c.ShippedTotal)</td>
+                                    <td class="text-end text-nowrap">
+                                        <span class="fw-semibold">@c.ProducedTotal</span>
+                                        <span class="text-muted">/ @c.PlannedTotal шт</span>
+                                    </td>
+                                    <td class="text-end">
+                                        @if (c.UncoveredTotal > 0)
+                                        {
+                                            <span class="badge bg-danger">@c.UncoveredTotal</span>
+                                        }
+                                        else
+                                        {
+                                            <span class="badge bg-success">0</span>
+                                        }
+                                    </td>
+                                    <td><span class="badge @statusBadge">@statusText</span></td>
+                                    <td>
+                                        <a asp-controller="Balancing" asp-action="Index"
+                                           asp-route-complectationIds="@c.ComplectationId"
+                                           class="btn btn-sm btn-outline-primary" title="Спланировать остаток">⚖</a>
+                                    </td>
+                                </tr>
+                            }
+                        </tbody>
+                    </table>
+                </div>
+            }
+        </div>
+    </div>
+</div>

@@ -8,12 +8,15 @@
 <div class="container-fluid mt-4">
     <div class="d-flex justify-content-between align-items-center mb-3">
         <div>
-            <h1 class="mb-1">👷 Планы бригад</h1>
+            <h1 class="mb-0">👷 Планы бригад</h1>
             <div class="text-muted">
                 Представление производственного плана по бригадам: выработка, склады полуфабрикатов и передачи между переделами.
             </div>
         </div>
-        <a asp-controller="ProductionPlans" asp-action="Index" class="btn btn-outline-secondary">Производственные планы</a>
+        <div class="d-flex gap-2">
+            <a asp-action="Board" class="btn btn-outline-primary">📋 Сменный планшет</a>
+            <a asp-controller="ProductionPlans" asp-action="Index" class="btn btn-outline-secondary">Производственные планы</a>
+        </div>
     </div>
 
     @if (TempData["Success"] != null)

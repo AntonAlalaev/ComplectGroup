@@ -122,6 +122,9 @@ public class BalanceRowDto
     /// <summary>Сколько осталось отгрузить по данной комплектации.</summary>
     public int RemainingQuantity { get; set; }
 
+    /// <summary>Сколько уже отгружено клиенту по этой строке.</summary>
+    public int ShippedQuantity { get; set; }
+
     /// <summary>Суммарная потребность по детали по всем выбранным комплектациям.</summary>
     public int TotalDemand { get; set; }
 

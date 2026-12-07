@@ -1,6 +1,9 @@
+using ComplectGroup.Application.DTOs;
 using ComplectGroup.Application.Interfaces;
+using ComplectGroup.Domain.Entities.Planning;
 using ComplectGroup.Infrastructure.Identity;
 using ComplectGroup.Web.ModelBinders;
+using ComplectGroup.Web.Models;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Identity;
 using Microsoft.AspNetCore.Mvc;
@@ -16,17 +19,20 @@ public class BrigadePlansController : Controller
 {
     private readonly IBrigadePlanService _brigadePlanService;
     private readonly IProductionPlanService _planService;
+    private readonly IOperationProgressAuditRepository _auditRepository;
     private readonly UserManager<ApplicationUser> _userManager;
     private readonly ILogger<BrigadePlansController> _logger;
 
     public BrigadePlansController(
         IBrigadePlanService brigadePlanService,
         IProductionPlanService planService,
+        IOperationProgressAuditRepository auditRepository,
         UserManager<ApplicationUser> userManager,
         ILogger<BrigadePlansController> logger)
     {
         _brigadePlanService = brigadePlanService;
         _planService = planService;
+        _auditRepository = auditRepository;
         _userManager = userManager;
         _logger = logger;
     }
@@ -87,6 +93,84 @@ public class BrigadePlansController : Controller
         {
             _logger.LogError(ex, "Ошибка при загрузке плана бригады {BrigadeId}", id);
             TempData["Error"] = "Ошибка при загрузке плана бригады";
+            return RedirectToAction(nameof(Index));
+        }
+    }
+
+    /// <summary>
+    /// Сменный планшет цеха: «Мой день» всех бригад одним экраном.
+    /// </summary>
+    [HttpGet]
+    public async Task<IActionResult> Board(DateTime? date, CancellationToken cancellationToken)
+    {
+        var day = (date ?? DateTime.Today).Date;
+
+        try
+        {
+            var brigades = (await _brigadePlanService.GetBrigadesAsync(day, day, cancellationToken))
+                .Where(b => b.OperationsCount > 0)
+                .ToList();
+
+            var columns = new List<ShiftBoardViewModel.BrigadeBoardColumn>();
+            var operationsTotal = 0;
+            var blockedTotal = 0;
+
+            foreach (var brigade in brigades)
+            {
+                var plan = await _brigadePlanService.GetBrigadePlanAsync(
+                    brigade.BrigadeId, day, day, includeCompleted: false, cancellationToken);
+
+                var blocked = plan.Operations.Count(o => !o.IsFirstOperation && o.AvailableInput <= 0);
+                operationsTotal += plan.Operations.Count;
+                blockedTotal += blocked;
+
+                columns.Add(new ShiftBoardViewModel.BrigadeBoardColumn
+                {
+                    BrigadeId = brigade.BrigadeId,
+                    BrigadeName = brigade.Name,
+                    Plans = new List<BrigadePlanDto> { plan },
+                    OperationsCount = plan.Operations.Count,
+                    BlockedCount = blocked
+                });
+            }
+
+            var audits = await _auditRepository.GetForPeriodAsync(day, day, null, cancellationToken);
+            var created = audits.Where(a => a.Action == ProgressAuditAction.Created).ToList();
+            var addedQty = created.Sum(a => a.NewQuantity);
+
+            foreach (var column in columns)
+            {
+                column.QuantityAddedToday = created
+                    .Where(a => a.PlannedOperation.BrigadeId == column.BrigadeId)
+                    .Sum(a => a.NewQuantity);
+            }
+
+            var model = new ShiftBoardViewModel
+            {
+                Date = day,
+                Brigades = columns,
+                OperationsTotal = operationsTotal,
+                OperationsBlocked = blockedTotal,
+                OperationsPriority1 = columns
+                    .SelectMany(c => c.Plans)
+                    .SelectMany(p => p.Operations)
+                    .Count(o => o.Priority == 1),
+                QuantityAddedToday = addedQty,
+                AuditChangesToday = audits.Count(a => a.Action != ProgressAuditAction.Created),
+                CompletedToday = audits
+                    .Where(a => a.Action == ProgressAuditAction.Created)
+                    .Select(a => a.PlannedOperationId)
+                    .Distinct()
+                    .Count()
+            };
+
+            ViewBag.Date = day.ToString("yyyy-MM-dd");
+            return View(model);
+        }
+        catch (Exception ex)
+        {
+            _logger.LogError(ex, "Ошибка при построении сменного планшета");
+            TempData["Error"] = "Ошибка при построении сменного планшета";
             return RedirectToAction(nameof(Index));
         }
     }

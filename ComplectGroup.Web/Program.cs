@@ -183,6 +183,7 @@ builder.Services.AddScoped<IBalancingService, BalancingService>();
 builder.Services.AddScoped<IBrigadeStockService, BrigadeStockService>();
 builder.Services.AddScoped<IBrigadePlanService, BrigadePlanService>();
 builder.Services.AddScoped<IDbTransactionRunner, DbTransactionRunner>();
+builder.Services.AddScoped<IProductionControlService, ProductionControlService>();
 
 // WEB API & MVC & Swagger
 builder.Services.AddControllersWithViews();

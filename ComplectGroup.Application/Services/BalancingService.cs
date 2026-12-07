@@ -119,6 +119,7 @@ public class BalancingService : IBalancingService
                 }
 
                 row.RemainingQuantity += remaining;
+                row.ShippedQuantity += shipped;
                 row.SourcePositionIds.Add(position.Id);
             }
 
@@ -297,6 +298,7 @@ public class BalancingService : IBalancingService
                 ChapterName = raw.ChapterName,
                 SourcePositionIds = raw.SourcePositionIds.OrderBy(x => x).ToList(),
                 RemainingQuantity = raw.RemainingQuantity,
+                ShippedQuantity = raw.ShippedQuantity,
                 TotalDemand = demandByPart.TryGetValue(raw.PartId, out var demand) ? demand : raw.RemainingQuantity,
                 WarehouseQuantity = warehouseByPart.TryGetValue(raw.PartId, out var wh) ? wh : 0,
                 TotalDeficit = deficitByPart.TryGetValue(raw.PartId, out var def) ? def : 0,
@@ -625,6 +627,7 @@ public class BalancingService : IBalancingService
         public int ChapterId { get; set; }
         public string ChapterName { get; set; } = string.Empty;
         public int RemainingQuantity { get; set; }
+        public int ShippedQuantity { get; set; }
         public int RowDeficit { get; set; }
         public List<int> SourcePositionIds { get; set; } = new();
     }

@@ -21,6 +21,8 @@
             <div class="text-muted">Сводка выполнения производственных планов и загрузки бригад</div>
         </div>
         <div class="d-flex gap-2">
+            <a asp-controller="BrigadePlans" asp-action="Board" class="btn btn-outline-primary">📋 Сменный планшет</a>
+            <a asp-controller="Reports" asp-action="Complectations" class="btn btn-outline-primary">🚦 Прогресс по заказам</a>
             <a asp-action="Deficit" class="btn btn-outline-danger">Потребность и дефицит</a>
             <a asp-action="ProgressJournal" class="btn btn-outline-secondary">Журнал выработки</a>
         </div>

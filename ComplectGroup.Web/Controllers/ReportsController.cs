@@ -15,6 +15,7 @@ public class ReportsController : Controller
     private readonly IBalancingService _balancingService;
     private readonly IBrigadePlanService _brigadePlanService;
     private readonly IOperationProgressAuditRepository _auditRepository;
+    private readonly IProductionControlService _productionControlService;
     private readonly ILogger<ReportsController> _logger;
 
     public ReportsController(
@@ -22,12 +23,14 @@ public class ReportsController : Controller
         IBalancingService balancingService,
         IBrigadePlanService brigadePlanService,
         IOperationProgressAuditRepository auditRepository,
+        IProductionControlService productionControlService,
         ILogger<ReportsController> logger)
     {
         _planService = planService;
         _balancingService = balancingService;
         _brigadePlanService = brigadePlanService;
         _auditRepository = auditRepository;
+        _productionControlService = productionControlService;
         _logger = logger;
     }
 
@@ -125,6 +128,23 @@ public class ReportsController : Controller
         {
             _logger.LogError(ex, "Ошибка при построении отчёта «Потребность и дефицит»");
             TempData["Error"] = "Ошибка при построении отчёта";
+            return RedirectToAction(nameof(Dashboard));
+        }
+    }
+
+    // ===== ПРОГРЕСС ПО ЗАКАЗАМ (дашборд начальника) =====
+    [HttpGet]
+    public async Task<IActionResult> Complectations(CancellationToken cancellationToken)
+    {
+        try
+        {
+            var model = await _productionControlService.GetOverviewAsync(cancellationToken);
+            return View(model);
+        }
+        catch (Exception ex)
+        {
+            _logger.LogError(ex, "Ошибка при построении прогресса по заказам");
+            TempData["Error"] = "Ошибка при построении прогресса по заказам";
             return RedirectToAction(nameof(Dashboard));
         }
     }
