@@ -40,6 +40,9 @@ builder.Services.AddScoped<IOperationTypeRepository, OperationTypeRepository>();
 builder.Services.AddScoped<IOperationGroupRepository, OperationGroupRepository>();
 builder.Services.AddScoped<IPartOperationRepository, PartOperationRepository>();
 builder.Services.AddScoped<IProductionPlanRepository, ProductionPlanRepository>();
+builder.Services.AddScoped<IBrigadeWarehouseRepository, BrigadeWarehouseRepository>();
+builder.Services.AddScoped<IBrigadeTransferRepository, BrigadeTransferRepository>();
+builder.Services.AddScoped<IOperationProgressAuditRepository, OperationProgressAuditRepository>();
 
 // user management 
 builder.Services.AddScoped<IUserManagementService, UserManagementService>();
@@ -176,6 +179,10 @@ builder.Services.AddScoped<IOperationTypeService, OperationTypeService>();
 builder.Services.AddScoped<IOperationGroupService, OperationGroupService>();
 builder.Services.AddScoped<IPartOperationService, PartOperationService>();
 builder.Services.AddScoped<IProductionPlanService, ProductionPlanService>();
+builder.Services.AddScoped<IBalancingService, BalancingService>();
+builder.Services.AddScoped<IBrigadeStockService, BrigadeStockService>();
+builder.Services.AddScoped<IBrigadePlanService, BrigadePlanService>();
+builder.Services.AddScoped<IDbTransactionRunner, DbTransactionRunner>();
 
 // WEB API & MVC & Swagger
 builder.Services.AddControllersWithViews();
@@ -230,6 +237,12 @@ using (var scope = app.Services.CreateScope())
     {
         dbContext.Database.Migrate();
         Console.WriteLine("✅ Database migrated successfully!");
+
+        // WAL: параллельные читатели не блокируются записью (многопользовательский режим);
+        // busy_timeout: ждём освобождения базы вместо мгновенного "database is locked".
+        dbContext.Database.ExecuteSqlRaw("PRAGMA journal_mode=WAL;");
+        dbContext.Database.ExecuteSqlRaw("PRAGMA busy_timeout=5000;");
+
         // Инициализация ролей и пользователей
         await SeedData.Initialize(scope.ServiceProvider);
         Console.WriteLine("✅ Identity data seeded successfully!");

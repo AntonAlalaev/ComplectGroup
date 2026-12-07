@@ -21,6 +21,7 @@ public class BrigadeRepository : IBrigadeRepository
     {
         return await _context.Brigades
             .AsNoTracking()
+            .Include(b => b.OperationGroup)
             .Include(b => b.Operations)
             .OrderBy(b => b.Name)
             .ToListAsync(cancellationToken);
@@ -30,6 +31,7 @@ public class BrigadeRepository : IBrigadeRepository
     {
         return await _context.Brigades
             .AsNoTracking()
+            .Include(b => b.OperationGroup)
             .FirstOrDefaultAsync(b => b.Id == id, cancellationToken);
     }
 

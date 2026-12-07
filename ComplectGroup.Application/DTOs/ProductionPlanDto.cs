@@ -41,6 +41,18 @@ public class ProductionPlanItemDto
     public string ChapterName { get; set; } = string.Empty;
     public int Quantity { get; set; }
     public int? SourceRequirementId { get; set; }
+
+    /// <summary>Комплектация, из которой пришла позиция (null для ручного плана).</summary>
+    public int? ComplectationId { get; set; }
+
+    /// <summary>Номер комплектации.</summary>
+    public string? ComplectationNumber { get; set; }
+
+    /// <summary>Дата отгрузки на момент планирования.</summary>
+    public DateOnly? ShipmentDate { get; set; }
+
+    /// <summary>Приоритет изготовления: 1 — срочно, 2 — обычный, 3 — низкий.</summary>
+    public int Priority { get; set; } = 2;
     public List<PlannedOperationDto> PlannedOperations { get; set; } = new();
     public decimal TotalPlannedHours { get; set; }
 
@@ -67,6 +79,8 @@ public class ProductionPlanDto
     public DateTime PeriodEnd { get; set; }
     public string Status { get; set; } = string.Empty;
     public int StatusCode { get; set; }
+    public string Kind { get; set; } = string.Empty;
+    public int KindCode { get; set; }
     public string? Notes { get; set; }
     public List<ProductionPlanItemDto> Items { get; set; } = new();
     public decimal TotalPlannedHours { get; set; }

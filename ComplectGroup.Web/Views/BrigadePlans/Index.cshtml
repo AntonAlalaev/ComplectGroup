@@ -1,0 +1,105 @@
+@model List<ComplectGroup.Application.DTOs.BrigadeListItemDto>
+@{
+    ViewData["Title"] = "Планы бригад";
+    var from = ViewBag.From as string ?? DateTime.Today.AddDays(-7).ToString("yyyy-MM-dd");
+    var to = ViewBag.To as string ?? DateTime.Today.AddDays(14).ToString("yyyy-MM-dd");
+}
+
+<div class="container-fluid mt-4">
+    <div class="d-flex justify-content-between align-items-center mb-3">
+        <div>
+            <h1 class="mb-1">👷 Планы бригад</h1>
+            <div class="text-muted">
+                Представление производственного плана по бригадам: выработка, склады полуфабрикатов и передачи между переделами.
+            </div>
+        </div>
+        <a asp-controller="ProductionPlans" asp-action="Index" class="btn btn-outline-secondary">Производственные планы</a>
+    </div>
+
+    @if (TempData["Success"] != null)
+    {
+        <div class="alert alert-success alert-dismissible fade show">
+            @TempData["Success"]
+            <button type="button" class="btn-close" data-bs-dismiss="alert"></button>
+        </div>
+    }
+    @if (TempData["Error"] != null)
+    {
+        <div class="alert alert-danger alert-dismissible fade show">
+            @TempData["Error"]
+            <button type="button" class="btn-close" data-bs-dismiss="alert"></button>
+        </div>
+    }
+
+    <form method="get" asp-action="Index" class="row g-2 align-items-end mb-4">
+        <div class="col-md-3">
+            <label class="form-label">С</label>
+            <input type="date" name="from" value="@from" class="form-control" />
+        </div>
+        <div class="col-md-3">
+            <label class="form-label">По</label>
+            <input type="date" name="to" value="@to" class="form-control" />
+        </div>
+        <div class="col-md-4">
+            <button type="submit" class="btn btn-primary">Показать</button>
+            <a asp-action="Index" class="btn btn-outline-secondary">Сбросить</a>
+        </div>
+    </form>
+
+    @if (Model == null || Model.Count == 0)
+    {
+        <div class="alert alert-info">Нет активных бригад или операций за выбранный период.</div>
+    }
+    else
+    {
+        <div class="table-responsive">
+            <table class="table table-hover align-middle">
+                <thead class="table-dark">
+                    <tr>
+                        <th>Бригада</th>
+                        <th>Передел</th>
+                        <th class="text-end">Численность</th>
+                        <th class="text-end">Операций</th>
+                        <th class="text-end">В работе</th>
+                        <th class="text-end">Выполнено</th>
+                        <th class="text-end">Просрочено</th>
+                        <th class="text-end">План, ч</th>
+                        <th class="text-end">Факт, ч</th>
+                        <th class="text-end">Фонд, ч</th>
+                        <th class="text-end">Загрузка</th>
+                        <th class="text-end">Склад, шт</th>
+                        <th></th>
+                    </tr>
+                </thead>
+                <tbody>
+                    @foreach (var b in Model)
+                    {
+                        var loadClass = b.LoadPercent > 100 ? "text-danger" : (b.LoadPercent >= 80 ? "text-warning" : "text-success");
+                        <tr>
+                            <td class="fw-semibold">@b.Name</td>
+                            <td class="text-muted">@(string.IsNullOrWhiteSpace(b.OperationGroupName) ? "—" : b.OperationGroupName)</td>
+                            <td class="text-end">@b.Headcount</td>
+                            <td class="text-end">@b.OperationsCount</td>
+                            <td class="text-end">@b.InProgressCount</td>
+                            <td class="text-end">@b.CompletedCount</td>
+                            <td class="text-end @(b.OverdueCount > 0 ? "text-danger fw-semibold" : "")">@b.OverdueCount</td>
+                            <td class="text-end">@b.PlannedHours.ToString("0.##")</td>
+                            <td class="text-end">@b.ActualHours.ToString("0.##")</td>
+                            <td class="text-end">@b.FundHours.ToString("0.##")</td>
+                            <td class="text-end @loadClass fw-semibold">@b.LoadPercent.ToString("0.#")%</td>
+                            <td class="text-end">
+                                @b.StockQuantity
+                                <span class="text-muted small">/ @b.StockPositions поз.</span>
+                            </td>
+                            <td class="text-end">
+                                <a asp-action="Details" asp-route-id="@b.BrigadeId"
+                                   asp-route-from="@from" asp-route-to="@to"
+                                   class="btn btn-sm btn-primary">Открыть план</a>
+                            </td>
+                        </tr>
+                    }
+                </tbody>
+            </table>
+        </div>
+    }
+</div>

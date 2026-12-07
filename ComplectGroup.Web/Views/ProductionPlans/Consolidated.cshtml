@@ -107,21 +107,11 @@
                                 <div class="fw-bold">@item.HandedOverQuantity</div>
                                 @if (canHandover)
                                 {
-                                    <form id="ho-@item.Id" method="post" asp-action="Handover"
-                                          data-handover-form
-                                          data-plan-qty="@item.Quantity"
-                                          data-handed="@item.HandedOverQuantity">
-                                        @Html.AntiForgeryToken()
-                                        <input type="hidden" name="planId" value="@Model.Id" />
-                                        <input type="hidden" name="itemId" value="@item.Id" />
-                                        <input type="hidden" name="returnUrl" value="@currentUrl" />
-                                    </form>
-                                    <div class="d-flex justify-content-center gap-1 mt-1">
-                                        <input type="number" name="quantity" form="ho-@item.Id"
-                                               step="1" min="1" placeholder="шт"
-                                               class="form-control form-control-sm text-center" style="width:58px;" />
-                                        <button type="submit" form="ho-@item.Id" class="btn btn-sm btn-primary"
-                                                title="Сдать на склад">✓</button>
+                                    <div class="small mt-1">
+                                        <a asp-controller="BrigadePlans" asp-action="Index"
+                                           class="link-primary" title="Сдача оформляется по операциям в плане бригады">
+                                            Сдача — в плане бригады
+                                        </a>
                                     </div>
                                 }
                             </td>

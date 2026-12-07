@@ -23,4 +23,11 @@ public interface IShippingTransactionRepository
     /// Добавить новую отгрузку
     /// </summary>
     Task AddAsync(ShippingTransaction transaction, CancellationToken ct);
+
+    /// <summary>
+    /// Получить суммарно отгруженное количество по позициям комплектаций.
+    /// </summary>
+    Task<Dictionary<int, int>> GetShippedQuantitiesByPositionIdsAsync(
+        IReadOnlyCollection<int> positionIds,
+        CancellationToken ct);
 }

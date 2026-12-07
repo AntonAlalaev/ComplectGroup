@@ -54,4 +54,23 @@ public class ShippingTransactionRepository : IShippingTransactionRepository
         _context.ShippingTransactions.Add(transaction);
         await _context.SaveChangesAsync(ct);
     }
+
+    public async Task<Dictionary<int, int>> GetShippedQuantitiesByPositionIdsAsync(
+        IReadOnlyCollection<int> positionIds,
+        CancellationToken ct)
+    {
+        if (positionIds.Count == 0)
+            return new Dictionary<int, int>();
+
+        var ids = positionIds.Distinct().ToList();
+
+        var rows = await _context.ShippingTransactions
+            .AsNoTracking()
+            .Where(s => s.PositionId.HasValue && ids.Contains(s.PositionId.Value))
+            .GroupBy(s => s.PositionId!.Value)
+            .Select(g => new { PositionId = g.Key, Quantity = g.Sum(x => x.Quantity) })
+            .ToListAsync(ct);
+
+        return rows.ToDictionary(r => r.PositionId, r => r.Quantity);
+    }
 }

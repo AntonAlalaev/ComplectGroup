@@ -23,6 +23,46 @@
                     <span asp-validation-for="Description" class="text-danger"></span>
                 </div>
 
+                <div class="form-group mb-3">
+                    <label asp-for="OperationGroupId" class="form-label">Основной передел</label>
+                    <select asp-for="OperationGroupId" asp-items="Model.OperationGroups" class="form-select">
+                        <option value="">— не задан —</option>
+                    </select>
+                    <span asp-validation-for="OperationGroupId" class="text-danger"></span>
+                    <div class="form-text">Используется для группировки колонок в форме балансировки.</div>
+                </div>
+
+                <div class="row">
+                    <div class="col-md-6">
+                        <div class="form-group mb-3">
+                            <label asp-for="Headcount" class="form-label"></label>
+                            <input asp-for="Headcount" type="number" min="1" max="1000" class="form-control" />
+                            <span asp-validation-for="Headcount" class="text-danger"></span>
+                        </div>
+                    </div>
+                    <div class="col-md-6">
+                        <div class="form-group mb-3">
+                            <label asp-for="ShiftMinutes" class="form-label"></label>
+                            <input asp-for="ShiftMinutes" type="number" min="60" max="1440" class="form-control" />
+                            <span asp-validation-for="ShiftMinutes" class="text-danger"></span>
+                        </div>
+                    </div>
+                    <div class="col-md-6">
+                        <div class="form-group mb-3">
+                            <label asp-for="ShiftsPerDay" class="form-label"></label>
+                            <input asp-for="ShiftsPerDay" type="number" min="1" max="3" class="form-control" />
+                            <span asp-validation-for="ShiftsPerDay" class="text-danger"></span>
+                        </div>
+                    </div>
+                    <div class="col-md-6">
+                        <div class="form-group mb-3">
+                            <label asp-for="WorkingDaysPerWeek" class="form-label"></label>
+                            <input asp-for="WorkingDaysPerWeek" type="number" min="1" max="7" class="form-control" />
+                            <span asp-validation-for="WorkingDaysPerWeek" class="text-danger"></span>
+                        </div>
+                    </div>
+                </div>
+
                 <div class="form-check mb-3">
                     <input asp-for="IsActive" class="form-check-input" />
                     <label asp-for="IsActive" class="form-check-label">Активна</label>
@@ -36,3 +76,7 @@
         </div>
     </div>
 </div>
+
+@section Scripts {
+    @{ await Html.RenderPartialAsync("_ValidationScriptsPartial"); }
+}

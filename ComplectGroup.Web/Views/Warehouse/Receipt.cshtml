@@ -76,6 +76,14 @@
                 </div>
 
                 <div class="mb-3">
+                    <label asp-for="Supplier" class="form-label">Поставщик</label>
+                    <input asp-for="Supplier" class="form-control"
+                           placeholder="например: ООО МеталлПрофиль" />
+                    <span asp-validation-for="Supplier" class="invalid-feedback"></span>
+                    <div class="form-text">Для закупленных деталей; заполните при источнике «Покупка»</div>
+                </div>
+
+                <div class="mb-3">
                     <label asp-for="Source" class="form-label">Источник прихода</label>
                     <select asp-for="Source" class="form-control" id="sourceSelect">
                         <option value="Purchase">Покупка / ввод остатков</option>

@@ -118,6 +118,13 @@ public class PlannedOperation
         if (string.IsNullOrWhiteSpace(reason))
             throw new ArgumentException("Необходимо указать причину пропуска", nameof(reason));
 
+        if (Status == PlannedOperationStatus.Completed)
+            throw new InvalidOperationException("Нельзя пропустить выполненную операцию");
+
+        if (ProgressEntries.Count > 0)
+            throw new InvalidOperationException(
+                "Нельзя пропустить операцию с внесённой выработкой — сначала удалите записи выработки");
+
         Status = PlannedOperationStatus.Skipped;
         SkipReason = reason.Trim();
     }

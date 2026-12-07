@@ -18,6 +18,10 @@ public class ReceiptViewModel
     [StringLength(500, ErrorMessage = "Максимум 500 символов")]
     public string Notes { get; set; } = string.Empty;
 
+    [Display(Name = "Поставщик")]
+    [StringLength(200, ErrorMessage = "Максимум 200 символов")]
+    public string? Supplier { get; set; }
+
     [Display(Name = "Дата приёмки")]
     public DateTime ReceiptDate { get; set; } = DateTime.Now;
 

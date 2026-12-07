@@ -20,4 +20,12 @@ public interface IProductionPlanRepository
         int? excludeId,
         bool allowOverlap,
         CancellationToken cancellationToken);
+
+    /// <summary>
+    /// Суммарно запланированные количества по парам «комплектация + деталь»
+    /// в незакрытых планах.
+    /// </summary>
+    Task<Dictionary<(int ComplectationId, int PartId), int>> GetActivePlannedQuantitiesAsync(
+        IReadOnlyCollection<int> complectationIds,
+        CancellationToken cancellationToken);
 }

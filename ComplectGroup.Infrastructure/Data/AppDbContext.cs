@@ -79,6 +79,26 @@ public class AppDbContext : IdentityDbContext<ApplicationUser, ApplicationRole, 
     public DbSet<OperationProgressEntry> OperationProgressEntries { get; set; } = null!;
 
     /// <summary>
+    /// Промежуточные склады бригад
+    /// </summary>
+    public DbSet<BrigadeWarehouse> BrigadeWarehouses { get; set; } = null!;
+
+    /// <summary>
+    /// Остатки полуфабрикатов на складах бригад
+    /// </summary>
+    public DbSet<BrigadeStockItem> BrigadeStockItems { get; set; } = null!;
+
+    /// <summary>
+    /// Перемещения полуфабрикатов между складами бригад и готовой продукцией
+    /// </summary>
+    public DbSet<BrigadeTransfer> BrigadeTransfers { get; set; } = null!;
+
+    /// <summary>
+    /// Журнал изменений дневной выработки
+    /// </summary>
+    public DbSet<OperationProgressAudit> OperationProgressAudits { get; set; } = null!;
+
+    /// <summary>
     /// Таблица "Позиции" (элементы комплектации)
     /// </summary>
     public DbSet<Position> Positions { get; set; } = null!;
@@ -434,6 +454,28 @@ public class AppDbContext : IdentityDbContext<ApplicationUser, ApplicationRole, 
                 .IsRequired()
                 .HasDefaultValue(true);
 
+            entity.Property(e => e.Headcount)
+                .IsRequired()
+                .HasDefaultValue(1);
+
+            entity.Property(e => e.ShiftMinutes)
+                .IsRequired()
+                .HasDefaultValue(480);
+
+            entity.Property(e => e.ShiftsPerDay)
+                .IsRequired()
+                .HasDefaultValue(1);
+
+            entity.Property(e => e.WorkingDaysPerWeek)
+                .IsRequired()
+                .HasDefaultValue(5);
+
+            entity.HasOne(e => e.OperationGroup)
+                .WithMany()
+                .HasForeignKey(e => e.OperationGroupId)
+                .IsRequired(false)
+                .OnDelete(DeleteBehavior.SetNull);
+
             entity.HasIndex(e => e.Name)
                 .IsUnique();
 
@@ -547,6 +589,11 @@ public class AppDbContext : IdentityDbContext<ApplicationUser, ApplicationRole, 
                 .HasDefaultValue(ProductionPlanStatus.Draft)
                 .HasConversion<int>();
 
+            entity.Property(e => e.Kind)
+                .IsRequired()
+                .HasDefaultValue(ProductionPlanKind.Manual)
+                .HasConversion<int>();
+
             entity.Property(e => e.Notes)
                 .HasMaxLength(2000);
 
@@ -568,6 +615,14 @@ public class AppDbContext : IdentityDbContext<ApplicationUser, ApplicationRole, 
 
             entity.Property(e => e.SourceRequirementId);
 
+            entity.Property(e => e.SourcePositionId);
+
+            entity.Property(e => e.ShipmentDate);
+
+            entity.Property(e => e.Priority)
+                .IsRequired()
+                .HasDefaultValue(2);
+
             entity.HasOne(e => e.ProductionPlan)
                 .WithMany(p => p.Items)
                 .HasForeignKey(e => e.ProductionPlanId)
@@ -580,10 +635,19 @@ public class AppDbContext : IdentityDbContext<ApplicationUser, ApplicationRole, 
                 .IsRequired()
                 .OnDelete(DeleteBehavior.Restrict);
 
+            entity.HasOne(e => e.Complectation)
+                .WithMany()
+                .HasForeignKey(e => e.ComplectationId)
+                .IsRequired(false)
+                .OnDelete(DeleteBehavior.Restrict);
+
             entity.HasMany(e => e.PlannedOperations)
                 .WithOne(o => o.ProductionPlanItem)
                 .HasForeignKey(o => o.ProductionPlanItemId)
                 .OnDelete(DeleteBehavior.Cascade);
+
+            entity.HasIndex(e => new { e.ProductionPlanId, e.PartId, e.ComplectationId })
+                .IsUnique();
 
             entity.ToTable("ProductionPlanItems");
         });
@@ -672,6 +736,160 @@ public class AppDbContext : IdentityDbContext<ApplicationUser, ApplicationRole, 
             entity.HasIndex(e => e.EntryDate);
 
             entity.ToTable("OperationProgressEntries");
+        });
+
+        // ===== Конфигурация BrigadeWarehouse =====
+        modelBuilder.Entity<BrigadeWarehouse>(entity =>
+        {
+            entity.HasKey(e => e.Id);
+
+            entity.Property(e => e.Name)
+                .IsRequired()
+                .HasMaxLength(200);
+
+            entity.Property(e => e.IsActive)
+                .IsRequired()
+                .HasDefaultValue(true);
+
+            entity.HasOne(e => e.Brigade)
+                .WithOne(b => b.Warehouse)
+                .HasForeignKey<BrigadeWarehouse>(e => e.BrigadeId)
+                .IsRequired()
+                .OnDelete(DeleteBehavior.Cascade);
+
+            entity.HasIndex(e => e.BrigadeId)
+                .IsUnique();
+
+            entity.ToTable("BrigadeWarehouses");
+        });
+
+        // ===== Конфигурация BrigadeStockItem =====
+        modelBuilder.Entity<BrigadeStockItem>(entity =>
+        {
+            entity.HasKey(e => e.Id);
+
+            entity.Property(e => e.Quantity)
+                .IsRequired();
+
+            entity.Property(e => e.Kind)
+                .IsRequired()
+                .HasConversion<int>()
+                .HasDefaultValue(BrigadeStockKind.SemiFinished);
+
+            entity.Property(e => e.LastModifiedDate)
+                .IsRequired();
+
+            entity.HasOne(e => e.BrigadeWarehouse)
+                .WithMany(w => w.StockItems)
+                .HasForeignKey(e => e.BrigadeWarehouseId)
+                .IsRequired()
+                .OnDelete(DeleteBehavior.Cascade);
+
+            entity.HasOne(e => e.Part)
+                .WithMany()
+                .HasForeignKey(e => e.PartId)
+                .IsRequired()
+                .OnDelete(DeleteBehavior.Restrict);
+
+            entity.HasIndex(e => new { e.BrigadeWarehouseId, e.PartId, e.Kind })
+                .IsUnique();
+
+            entity.ToTable("BrigadeStockItems");
+        });
+
+        // ===== Конфигурация BrigadeTransfer =====
+        modelBuilder.Entity<BrigadeTransfer>(entity =>
+        {
+            entity.HasKey(e => e.Id);
+
+            entity.Property(e => e.Quantity)
+                .IsRequired();
+
+            entity.Property(e => e.Kind)
+                .IsRequired()
+                .HasConversion<int>();
+
+            entity.Property(e => e.UserId)
+                .HasMaxLength(450)
+                .IsRequired();
+
+            entity.Property(e => e.Notes)
+                .HasMaxLength(1000);
+
+            entity.Property(e => e.IsReversed)
+                .IsRequired()
+                .HasDefaultValue(false);
+
+            entity.HasOne(e => e.Part)
+                .WithMany()
+                .HasForeignKey(e => e.PartId)
+                .IsRequired()
+                .OnDelete(DeleteBehavior.Restrict);
+
+            entity.HasOne(e => e.FromBrigadeWarehouse)
+                .WithMany()
+                .HasForeignKey(e => e.FromBrigadeWarehouseId)
+                .OnDelete(DeleteBehavior.Restrict);
+
+            entity.HasOne(e => e.ToBrigadeWarehouse)
+                .WithMany()
+                .HasForeignKey(e => e.ToBrigadeWarehouseId)
+                .OnDelete(DeleteBehavior.Restrict);
+
+            entity.HasOne(e => e.ProductionPlan)
+                .WithMany()
+                .HasForeignKey(e => e.ProductionPlanId)
+                .OnDelete(DeleteBehavior.SetNull);
+
+            entity.HasOne(e => e.PlannedOperation)
+                .WithMany()
+                .HasForeignKey(e => e.PlannedOperationId)
+                .OnDelete(DeleteBehavior.SetNull);
+
+            entity.HasOne(e => e.OperationProgressEntry)
+                .WithMany()
+                .HasForeignKey(e => e.OperationProgressEntryId)
+                .OnDelete(DeleteBehavior.SetNull);
+
+            entity.HasIndex(e => e.PartId);
+            entity.HasIndex(e => e.TransferDate);
+            entity.HasIndex(e => e.OperationProgressEntryId);
+
+            entity.ToTable("BrigadeTransfers");
+        });
+
+        // ===== Конфигурация OperationProgressAudit =====
+        modelBuilder.Entity<OperationProgressAudit>(entity =>
+        {
+            entity.HasKey(e => e.Id);
+
+            entity.Property(e => e.Action)
+                .IsRequired()
+                .HasConversion<int>();
+
+            entity.Property(e => e.OldHours)
+                .HasPrecision(10, 2);
+
+            entity.Property(e => e.NewHours)
+                .HasPrecision(10, 2);
+
+            entity.Property(e => e.UserId)
+                .HasMaxLength(450)
+                .IsRequired();
+
+            entity.Property(e => e.Reason)
+                .HasMaxLength(1000);
+
+            entity.HasOne(e => e.PlannedOperation)
+                .WithMany()
+                .HasForeignKey(e => e.PlannedOperationId)
+                .IsRequired()
+                .OnDelete(DeleteBehavior.Cascade);
+
+            entity.HasIndex(e => e.PlannedOperationId);
+            entity.HasIndex(e => e.ChangedAt);
+
+            entity.ToTable("OperationProgressAudits");
         });
 
     }

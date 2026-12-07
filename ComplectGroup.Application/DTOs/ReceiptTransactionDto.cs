@@ -15,6 +15,11 @@ public class ReceiptTransactionDto
     public string Notes { get; set; } = string.Empty;
 
     /// <summary>
+    /// Поставщик (для закупленных деталей)
+    /// </summary>
+    public string? Supplier { get; set; }
+
+    /// <summary>
     /// Источник прихода (покупка, из плана, перемещение, корректировка)
     /// </summary>
     public ReceiptSource Source { get; set; } = ReceiptSource.Purchase;

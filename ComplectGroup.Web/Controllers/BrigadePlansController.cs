@@ -1,0 +1,257 @@
+using ComplectGroup.Application.Interfaces;
+using ComplectGroup.Infrastructure.Identity;
+using ComplectGroup.Web.ModelBinders;
+using Microsoft.AspNetCore.Authorization;
+using Microsoft.AspNetCore.Identity;
+using Microsoft.AspNetCore.Mvc;
+
+namespace ComplectGroup.Web.Controllers;
+
+/// <summary>
+/// Планы бригад: представление производственного плана по бригаде,
+/// дневная выработка и движение полуфабрикатов между складами бригад.
+/// </summary>
+[Authorize]
+public class BrigadePlansController : Controller
+{
+    private readonly IBrigadePlanService _brigadePlanService;
+    private readonly IProductionPlanService _planService;
+    private readonly UserManager<ApplicationUser> _userManager;
+    private readonly ILogger<BrigadePlansController> _logger;
+
+    public BrigadePlansController(
+        IBrigadePlanService brigadePlanService,
+        IProductionPlanService planService,
+        UserManager<ApplicationUser> userManager,
+        ILogger<BrigadePlansController> logger)
+    {
+        _brigadePlanService = brigadePlanService;
+        _planService = planService;
+        _userManager = userManager;
+        _logger = logger;
+    }
+
+    [HttpGet]
+    public async Task<IActionResult> Index(
+        DateTime? from,
+        DateTime? to,
+        CancellationToken cancellationToken)
+    {
+        var (start, end) = ResolvePeriod(from, to);
+
+        try
+        {
+            var brigades = await _brigadePlanService.GetBrigadesAsync(start, end, cancellationToken);
+            ViewBag.From = start.ToString("yyyy-MM-dd");
+            ViewBag.To = end.ToString("yyyy-MM-dd");
+            return View(brigades);
+        }
+        catch (Exception ex)
+        {
+            _logger.LogError(ex, "Ошибка при загрузке планов бригад");
+            TempData["Error"] = "Ошибка при загрузке планов бригад";
+            ViewBag.From = start.ToString("yyyy-MM-dd");
+            ViewBag.To = end.ToString("yyyy-MM-dd");
+            return View(new List<ComplectGroup.Application.DTOs.BrigadeListItemDto>());
+        }
+    }
+
+    [HttpGet]
+    public async Task<IActionResult> Details(
+        int id,
+        DateTime? from,
+        DateTime? to,
+        bool includeCompleted = false,
+        CancellationToken cancellationToken = default)
+    {
+        var (start, end) = ResolvePeriod(from, to);
+
+        try
+        {
+            var plan = await _brigadePlanService.GetBrigadePlanAsync(
+                id, start, end, includeCompleted, cancellationToken);
+
+            ViewBag.From = start.ToString("yyyy-MM-dd");
+            ViewBag.To = end.ToString("yyyy-MM-dd");
+            ViewBag.IncludeCompleted = includeCompleted;
+            ViewBag.Today = DateTime.Today.ToString("yyyy-MM-dd");
+
+            return View(plan);
+        }
+        catch (KeyNotFoundException ex)
+        {
+            TempData["Error"] = ex.Message;
+            return RedirectToAction(nameof(Index));
+        }
+        catch (Exception ex)
+        {
+            _logger.LogError(ex, "Ошибка при загрузке плана бригады {BrigadeId}", id);
+            TempData["Error"] = "Ошибка при загрузке плана бригады";
+            return RedirectToAction(nameof(Index));
+        }
+    }
+
+    [HttpPost]
+    [ValidateAntiForgeryToken]
+    public async Task<IActionResult> AddProgress(
+        int planId,
+        int operationId,
+        int quantity,
+        [ModelBinder(typeof(DecimalCommaModelBinder))] decimal hours,
+        DateTime? entryDate,
+        string? notes,
+        string? returnUrl,
+        CancellationToken cancellationToken)
+    {
+        try
+        {
+            var userId = _userManager.GetUserId(User) ?? string.Empty;
+            await _planService.AddProgressAsync(
+                planId, operationId, quantity, hours, entryDate, notes, userId, cancellationToken);
+
+            TempData["Success"] = $"Выработка добавлена: {quantity} шт / {hours:0.##} ч";
+        }
+        catch (Exception ex)
+        {
+            _logger.LogError(ex, "Ошибка при добавлении выработки по операции {OperationId}", operationId);
+            TempData["Error"] = ex.Message;
+        }
+
+        return RedirectBack(returnUrl);
+    }
+
+    [HttpPost]
+    [ValidateAntiForgeryToken]
+    public async Task<IActionResult> UpdateProgress(
+        int planId,
+        int operationId,
+        int entryId,
+        int quantity,
+        [ModelBinder(typeof(DecimalCommaModelBinder))] decimal hours,
+        DateTime? entryDate,
+        string? notes,
+        string? reason,
+        string? returnUrl,
+        CancellationToken cancellationToken)
+    {
+        try
+        {
+            var userId = _userManager.GetUserId(User) ?? string.Empty;
+            await _planService.UpdateProgressAsync(
+                planId, operationId, entryId, quantity, hours, entryDate, notes, reason, userId, cancellationToken);
+
+            TempData["Success"] = "Запись выработки изменена";
+        }
+        catch (Exception ex)
+        {
+            _logger.LogError(ex, "Ошибка при изменении выработки {EntryId} операции {OperationId}", entryId, operationId);
+            TempData["Error"] = ex.Message;
+        }
+
+        return RedirectBack(returnUrl);
+    }
+
+    [HttpPost]
+    [ValidateAntiForgeryToken]
+    public async Task<IActionResult> DeleteProgress(
+        int planId,
+        int operationId,
+        int entryId,
+        string? reason,
+        string? returnUrl,
+        CancellationToken cancellationToken)
+    {
+        try
+        {
+            var userId = _userManager.GetUserId(User) ?? string.Empty;
+            await _planService.DeleteProgressAsync(
+                planId, operationId, entryId, reason, userId, cancellationToken);
+
+            TempData["Success"] = "Запись выработки удалена";
+        }
+        catch (Exception ex)
+        {
+            _logger.LogError(ex, "Ошибка при удалении выработки {EntryId} операции {OperationId}", entryId, operationId);
+            TempData["Error"] = ex.Message;
+        }
+
+        return RedirectBack(returnUrl);
+    }
+
+    [HttpPost]
+    [ValidateAntiForgeryToken]
+    public async Task<IActionResult> Handover(
+        int planId,
+        int operationId,
+        int quantity,
+        string? returnUrl,
+        CancellationToken cancellationToken)
+    {
+        try
+        {
+            var userId = _userManager.GetUserId(User) ?? string.Empty;
+            await _planService.HandoverOperationToWarehouseAsync(
+                planId, operationId, quantity, userId, cancellationToken);
+
+            TempData["Success"] = $"Сдано на склад готовой продукции: {quantity} шт";
+        }
+        catch (Exception ex)
+        {
+            _logger.LogError(ex, "Ошибка при сдаче операции {OperationId} плана {PlanId}", operationId, planId);
+            TempData["Error"] = ex.Message;
+        }
+
+        return RedirectBack(returnUrl);
+    }
+
+    [HttpPost]
+    [ValidateAntiForgeryToken]
+    public async Task<IActionResult> ReturnFromWarehouse(
+        int planId,
+        int operationId,
+        int quantity,
+        string? notes,
+        string? returnUrl,
+        CancellationToken cancellationToken)
+    {
+        try
+        {
+            var userId = _userManager.GetUserId(User) ?? string.Empty;
+            var plan = await _planService.GetByIdAsync(planId, cancellationToken);
+            await _planService.ReturnFromFinishedGoodsAsync(
+                planId, operationId, quantity, userId, notes, cancellationToken);
+
+            TempData["Success"] = $"Возвращено со склада ГП на склад бригады: {quantity} шт";
+        }
+        catch (Exception ex)
+        {
+            _logger.LogError(ex,
+                "Ошибка при возврате со склада ГП по операции {OperationId} плана {PlanId}",
+                operationId, planId);
+            TempData["Error"] = ex.Message;
+        }
+
+        return RedirectBack(returnUrl);
+    }
+
+    private IActionResult RedirectBack(string? returnUrl)
+    {
+        if (!string.IsNullOrWhiteSpace(returnUrl) && Url.IsLocalUrl(returnUrl))
+            return Redirect(returnUrl);
+
+        return RedirectToAction(nameof(Index));
+    }
+
+    private static (DateTime Start, DateTime End) ResolvePeriod(DateTime? from, DateTime? to)
+    {
+        var today = DateTime.Today;
+
+        var start = (from ?? today.AddDays(-7)).Date;
+        var end = (to ?? today.AddDays(14)).Date;
+
+        if (end < start)
+            (start, end) = (end, start);
+
+        return (start, end);
+    }
+}

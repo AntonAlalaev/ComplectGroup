@@ -45,7 +45,12 @@ public class BrigadeService : IBrigadeService
         {
             Name = name,
             Description = NormalizeDescription(request.Description),
-            IsActive = request.IsActive
+            IsActive = request.IsActive,
+            Headcount = request.Headcount,
+            ShiftMinutes = request.ShiftMinutes,
+            ShiftsPerDay = request.ShiftsPerDay,
+            WorkingDaysPerWeek = request.WorkingDaysPerWeek,
+            OperationGroupId = request.OperationGroupId
         };
 
         await _repository.AddAsync(brigade, cancellationToken);
@@ -68,6 +73,11 @@ public class BrigadeService : IBrigadeService
         brigade.Name = name;
         brigade.Description = NormalizeDescription(request.Description);
         brigade.IsActive = request.IsActive;
+        brigade.Headcount = request.Headcount;
+        brigade.ShiftMinutes = request.ShiftMinutes;
+        brigade.ShiftsPerDay = request.ShiftsPerDay;
+        brigade.WorkingDaysPerWeek = request.WorkingDaysPerWeek;
+        brigade.OperationGroupId = request.OperationGroupId;
 
         await _repository.UpdateAsync(brigade, cancellationToken);
         _logger.LogInformation("Обновлена бригада с ID {Id}: {Name}", id, brigade.Name);
@@ -98,6 +108,18 @@ public class BrigadeService : IBrigadeService
 
         if (request.Description?.Trim().Length > 1000)
             throw new ArgumentException("Описание бригады не должно превышать 1000 символов");
+
+        if (request.Headcount is < 1 or > 1000)
+            throw new ArgumentException("Численность бригады должна быть от 1 до 1000 человек");
+
+        if (request.ShiftMinutes is < 60 or > 1440)
+            throw new ArgumentException("Продолжительность смены должна быть от 60 до 1440 минут");
+
+        if (request.ShiftsPerDay is < 1 or > 3)
+            throw new ArgumentException("Количество смен должно быть от 1 до 3");
+
+        if (request.WorkingDaysPerWeek is < 1 or > 7)
+            throw new ArgumentException("Количество рабочих дней в неделю должно быть от 1 до 7");
     }
 
     private static string? NormalizeDescription(string? description)
@@ -113,6 +135,12 @@ public class BrigadeService : IBrigadeService
             Name = brigade.Name,
             Description = brigade.Description,
             IsActive = brigade.IsActive,
+            Headcount = brigade.Headcount,
+            ShiftMinutes = brigade.ShiftMinutes,
+            ShiftsPerDay = brigade.ShiftsPerDay,
+            WorkingDaysPerWeek = brigade.WorkingDaysPerWeek,
+            OperationGroupId = brigade.OperationGroupId,
+            OperationGroupName = brigade.OperationGroup?.Name,
             OperationsCount = operations.Count,
             TotalPlannedHours = operations.Where(o => o.IsActive).Sum(o => o.PlannedLaborHours)
         };

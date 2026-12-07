@@ -42,12 +42,31 @@
                     <button type="submit" class="btn btn-primary">В работу</button>
                 </form>
             }
+            @if (Model.StatusCode == 2 || Model.StatusCode == 3)
+            {
+                <form method="post" asp-action="CreateRemaining" class="d-inline-flex flex-column align-items-end"
+                      onsubmit="return confirm('Создать новый план из недопроизведённых позиций этого плана?');">
+                    @Html.AntiForgeryToken()
+                    <input type="hidden" name="planId" value="@Model.Id" />
+                    <input type="hidden" name="allowOverlap" value="true" />
+                    <div class="d-flex gap-1 align-items-center">
+                        <input type="date" name="periodStart" value="@Model.PeriodStart.ToString("yyyy-MM-dd")"
+                               class="form-control form-control-sm" title="Начало нового плана" />
+                        <input type="date" name="periodEnd" value="@Model.PeriodEnd.ToString("yyyy-MM-dd")"
+                               class="form-control form-control-sm" title="Конец нового плана" />
+                        <button type="submit" class="btn btn-sm btn-outline-primary" title="Перебалансировка: перенос невыпущенных позиций в новый план">
+                            ♻ Перебалансировать остаток
+                        </button>
+                    </div>
+                </form>
+            }
             @if (Model.StatusCode == 2)
             {
                 <form method="post" asp-action="Close" style="display:inline;"
-                      onsubmit="return confirm('Закрыть план?');">
+                      onsubmit="return confirm('Закрыть план? Если есть невыполненные позиции, план закроется с остатками — их можно будет перенести в новый план через перебалансировку.');">
                     @Html.AntiForgeryToken()
                     <input type="hidden" name="planId" value="@Model.Id" />
+                    <input type="hidden" name="allowIncomplete" value="true" />
                     <button type="submit" class="btn btn-warning">Закрыть</button>
                 </form>
             }
@@ -61,6 +80,13 @@
             <button type="button" class="btn-close" data-bs-dismiss="alert"></button>
         </div>
     }
+    @if (TempData["Warning"] != null)
+    {
+        <div class="alert alert-warning alert-dismissible fade show">
+            @TempData["Warning"]
+            <button type="button" class="btn-close" data-bs-dismiss="alert"></button>
+        </div>
+    }
     @if (TempData["Error"] != null)
     {
         <div class="alert alert-danger alert-dismissible fade show">
@@ -69,7 +95,15 @@
         </div>
     }
 
-    @if (Model.StatusCode == 0)
+    @if (Model.StatusCode == 0 && Model.KindCode == 1)
+    {
+        <div class="alert alert-info">
+            План создан из формы балансировки: позиции привязаны к комплектациям.
+            Чтобы изменить состав, создайте новый план через <a asp-controller="Balancing" asp-action="Index">балансировку</a>.
+        </div>
+    }
+
+    @if (Model.StatusCode == 0 && Model.KindCode != 1)
     {
         <div class="card mb-4">
             <div class="card-header">Подбор позиций для плана</div>
@@ -210,25 +244,63 @@
         foreach (var item in Model.Items)
         {
             <div class="card mb-3">
-                <div class="card-header d-flex justify-content-between">
+                <div class="card-header d-flex justify-content-between align-items-center flex-wrap gap-2">
                     <span>
+                        @if (item.Priority == 1)
+                        {
+                            <span class="badge bg-danger me-1" title="Срочная позиция">Срочно</span>
+                        }
+                        else if (item.Priority == 3)
+                        {
+                            <span class="badge bg-secondary me-1" title="Низкий приоритет">Низкий</span>
+                        }
                         <strong>@item.PartName</strong> (@item.ChapterName) — @item.Quantity шт.
+                        @if (item.ComplectationId.HasValue)
+                        {
+                            <span class="badge bg-info">Компл. @item.ComplectationNumber</span>
+                        }
+                        @if (item.ShipmentDate.HasValue)
+                        {
+                            <span class="badge bg-light text-dark">Отгрузка @item.ShipmentDate.Value.ToString("dd.MM.yyyy")</span>
+                        }
                         @if (item.SourceRequirementId.HasValue)
                         {
                             <span class="text-muted small">(потребность #@item.SourceRequirementId)</span>
                         }
                     </span>
-                    <span class="text-muted small">Нормо-часы: @item.TotalPlannedHours.ToString("0.###")</span>
-                    @if (Model.StatusCode == 0)
-                    {
-                        <form method="post" asp-action="RemoveItem" style="display:inline;"
-                              onsubmit="return confirm('Удалить позицию?');">
-                            @Html.AntiForgeryToken()
-                            <input type="hidden" name="planId" value="@Model.Id" />
-                            <input type="hidden" name="itemId" value="@item.Id" />
-                            <button type="submit" class="btn btn-sm btn-danger">Удалить</button>
-                        </form>
-                    }
+                    <span class="d-flex align-items-center gap-2">
+                        @if (item.ProducedQuantity > 0 || item.HandedOverQuantity > 0)
+                        {
+                            <span class="small text-muted">выпущено @item.ProducedQuantity / сдано @item.HandedOverQuantity</span>
+                        }
+                        <span class="text-muted small">Нормо-часы: @item.TotalPlannedHours.ToString("0.###")</span>
+                        @if (Model.StatusCode != 3)
+                        {
+                            <form method="post" asp-action="SetItemPriority" class="d-flex align-items-center gap-1"
+                                  title="Приоритет: бригады видят срочные позиции первыми">
+                                @Html.AntiForgeryToken()
+                                <input type="hidden" name="planId" value="@Model.Id" />
+                                <input type="hidden" name="itemId" value="@item.Id" />
+                                <label class="small text-muted mb-0">Приоритет</label>
+                                <select name="priority" class="form-select form-select-sm" style="width:auto;"
+                                        onchange="this.form.submit();">
+                                    <option value="1" selected="@(item.Priority == 1)">1 — срочно</option>
+                                    <option value="2" selected="@(item.Priority == 2)">2 — обычный</option>
+                                    <option value="3" selected="@(item.Priority == 3)">3 — низкий</option>
+                                </select>
+                            </form>
+                        }
+                        @if (Model.StatusCode == 0)
+                        {
+                            <form method="post" asp-action="RemoveItem" style="display:inline;"
+                                  onsubmit="return confirm('Удалить позицию?');">
+                                @Html.AntiForgeryToken()
+                                <input type="hidden" name="planId" value="@Model.Id" />
+                                <input type="hidden" name="itemId" value="@item.Id" />
+                                <button type="submit" class="btn btn-sm btn-danger">Удалить</button>
+                            </form>
+                        }
+                    </span>
                 </div>
                 <div class="card-body p-0">
                     <table class="table table-sm mb-0">

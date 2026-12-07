@@ -1,0 +1,207 @@
+@model ComplectGroup.Application.DTOs.DashboardDto
+@{
+    ViewData["Title"] = "Дашборд — План / Факт";
+    var from = ViewBag.From as string ?? Model.From.ToString("yyyy-MM-dd");
+    var to = ViewBag.To as string ?? Model.To.ToString("yyyy-MM-dd");
+
+    string StatusBadge(int code) => code switch
+    {
+        0 => "bg-secondary",
+        1 => "bg-info text-dark",
+        2 => "bg-primary",
+        3 => "bg-dark",
+        _ => "bg-secondary"
+    };
+}
+
+<div class="container-fluid mt-4">
+    <div class="d-flex justify-content-between align-items-center mb-3">
+        <div>
+            <h1 class="mb-1">📊 Дашборд — План / Факт</h1>
+            <div class="text-muted">Сводка выполнения производственных планов и загрузки бригад</div>
+        </div>
+        <div class="d-flex gap-2">
+            <a asp-action="Deficit" class="btn btn-outline-danger">Потребность и дефицит</a>
+            <a asp-action="ProgressJournal" class="btn btn-outline-secondary">Журнал выработки</a>
+        </div>
+    </div>
+
+    @if (TempData["Error"] != null)
+    {
+        <div class="alert alert-danger alert-dismissible fade show">@TempData["Error"]</div>
+    }
+
+    <form method="get" asp-action="Dashboard" class="row g-2 align-items-end mb-3">
+        <div class="col-md-2">
+            <label class="form-label">С</label>
+            <input type="date" name="from" value="@from" class="form-control" />
+        </div>
+        <div class="col-md-2">
+            <label class="form-label">По</label>
+            <input type="date" name="to" value="@to" class="form-control" />
+        </div>
+        <div class="col-md-3">
+            <button type="submit" class="btn btn-primary">Показать</button>
+        </div>
+    </form>
+
+    <div class="row g-3 mb-4">
+        <div class="col-lg-2 col-md-4">
+            <div class="card h-100 border-primary">
+                <div class="card-body py-3">
+                    <div class="text-muted small">Планов в работе</div>
+                    <div class="fs-3 fw-semibold">@Model.Summary.ActivePlans</div>
+                </div>
+            </div>
+        </div>
+        <div class="col-lg-2 col-md-4">
+            <div class="card h-100 @(Model.Summary.OverdueItems > 0 ? "border-danger" : "")">
+                <div class="card-body py-3">
+                    <div class="text-muted small">Просрочено позиций</div>
+                    <div class="fs-3 fw-semibold @(Model.Summary.OverdueItems > 0 ? "text-danger" : "")">@Model.Summary.OverdueItems</div>
+                </div>
+            </div>
+        </div>
+        <div class="col-lg-2 col-md-4">
+            <div class="card h-100">
+                <div class="card-body py-3">
+                    <div class="text-muted small">Осталось выпустить</div>
+                    <div class="fs-3 fw-semibold">@Model.Summary.RemainingProduction <span class="fs-6 text-muted">шт</span></div>
+                </div>
+            </div>
+        </div>
+        <div class="col-lg-2 col-md-4">
+            <div class="card h-100">
+                <div class="card-body py-3">
+                    <div class="text-muted small">Осталось сдать</div>
+                    <div class="fs-3 fw-semibold">@Model.Summary.RemainingHandover <span class="fs-6 text-muted">шт</span></div>
+                </div>
+            </div>
+        </div>
+        <div class="col-lg-2 col-md-4">
+            <div class="card h-100">
+                <div class="card-body py-3">
+                    <div class="text-muted small">Бригад с работой</div>
+                    <div class="fs-3 fw-semibold">@Model.Summary.BrigadesWithWork</div>
+                </div>
+            </div>
+        </div>
+        <div class="col-lg-2 col-md-4">
+            <div class="card h-100 @(Model.Summary.OverloadedBrigades > 0 ? "border-danger" : "")">
+                <div class="card-body py-3">
+                    <div class="text-muted small">Перегружено бригад</div>
+                    <div class="fs-3 fw-semibold @(Model.Summary.OverloadedBrigades > 0 ? "text-danger" : "")">@Model.Summary.OverloadedBrigades</div>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <div class="row g-4">
+        <div class="col-xl-7">
+            <div class="card">
+                <div class="card-header fw-semibold">Планы производства</div>
+                <div class="card-body p-0">
+                    @if (Model.Plans.Count == 0)
+                    {
+                        <div class="p-3 text-muted">Активных планов за период нет.</div>
+                    }
+                    else
+                    {
+                        <div class="table-responsive">
+                            <table class="table table-sm table-hover align-middle mb-0">
+                                <thead class="table-light">
+                                    <tr>
+                                        <th>План</th>
+                                        <th>Период</th>
+                                        <th>Статус</th>
+                                        <th class="text-end">Позиций</th>
+                                        <th class="text-end">Выпуск</th>
+                                        <th class="text-end">Сдача</th>
+                                        <th class="text-end">Просрочка</th>
+                                    </tr>
+                                </thead>
+                                <tbody>
+                                    @foreach (var p in Model.Plans)
+                                    {
+                                        <tr>
+                                            <td>
+                                                <a asp-controller="ProductionPlans" asp-action="Details" asp-route-id="@p.PlanId"
+                                                   class="fw-semibold text-decoration-none">#@p.PlanId</a>
+                                                @if (p.Kind == "Балансировка")
+                                                {
+                                                    <span class="badge bg-success ms-1">Балансировка</span>
+                                                }
+                                            </td>
+                                            <td class="small text-nowrap">@p.PeriodStart.ToString("dd.MM") – @p.PeriodEnd.ToString("dd.MM.yy")</td>
+                                            <td><span class="badge @StatusBadge(p.StatusCode)">@p.Status</span></td>
+                                            <td class="text-end">@p.ItemsTotal</td>
+                                            <td class="text-end">
+                                                <div class="fw-semibold">@p.ProducedPercent.ToString("0")%</div>
+                                                <div class="small text-muted">@p.ProducedTotal / @p.QuantityTotal шт</div>
+                                            </td>
+                                            <td class="text-end">
+                                                <div class="fw-semibold">@p.HandedOverPercent.ToString("0")%</div>
+                                                <div class="small text-muted">@p.HandedOverTotal / @p.QuantityTotal шт</div>
+                                            </td>
+                                            <td class="text-end">
+                                                @if (p.ItemsOverdue > 0)
+                                                {
+                                                    <span class="badge bg-danger">@p.ItemsOverdue</span>
+                                                }
+                                                else
+                                                {
+                                                    <span class="text-muted">—</span>
+                                                }
+                                            </td>
+                                        </tr>
+                                    }
+                                </tbody>
+                            </table>
+                        </div>
+                    }
+                </div>
+            </div>
+        </div>
+
+        <div class="col-xl-5">
+            <div class="card">
+                <div class="card-header fw-semibold">Загрузка бригад</div>
+                <div class="card-body p-0">
+                    @if (Model.Brigades.Count == 0)
+                    {
+                        <div class="p-3 text-muted">Нет данных по бригадам.</div>
+                    }
+                    else
+                    {
+                        <div class="table-responsive">
+                            <table class="table table-sm table-hover align-middle mb-0">
+                                <thead class="table-light">
+                                    <tr>
+                                        <th>Бригада</th>
+                                        <th class="text-end">Операций</th>
+                                        <th class="text-end">План, ч</th>
+                                        <th class="text-end">Факт, ч</th>
+                                        <th class="text-end">Загрузка</th>
+                                    </tr>
+                                </thead>
+                                <tbody>
+                                    @foreach (var b in Model.Brigades)
+                                    {
+                                        var loadClass = b.LoadPercent > 100 ? "text-danger" : (b.LoadPercent >= 80 ? "text-warning" : "text-success");
+                                        <tr>
+                                            <td class="fw-semibold">@b.Name</td>
+                                            <td class="text-end">@b.OperationsCount</td>
+                                            <td class="text-end">@b.PlannedHours.ToString("0.##")</td>
+                                            <td class="text-end">@b.ActualHours.ToString("0.##")</td>
+                                            <td class="text-end @loadClass fw-semibold">@b.LoadPercent.ToString("0.#")%</td>
+                                        </tr>
+                                    }
+                                </tbody>
+                            </table>
+                        </div>
+                    }
+                </div>
+            </div>
+        </div>
+    </div>
+</div>

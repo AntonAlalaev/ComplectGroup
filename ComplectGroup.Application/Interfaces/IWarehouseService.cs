@@ -26,7 +26,9 @@ public interface IWarehouseService
         string userId,
         CancellationToken ct,
         ReceiptSource source = ReceiptSource.Purchase,
-        int? productionPlanId = null);
+        int? productionPlanId = null,
+        string? supplier = null,
+        DateTime? receiptDate = null);
 
     /// <summary>Получить историю приёмок по детали</summary>
     Task<List<ReceiptTransactionDto>> GetReceiptHistoryByPartAsync(int partId, CancellationToken ct);

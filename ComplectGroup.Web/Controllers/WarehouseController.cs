@@ -139,7 +139,9 @@ public class WarehouseController : Controller
                 userId,
                 ct,
                 model.Source,
-                model.ProductionPlanId);
+                model.ProductionPlanId,
+                model.Supplier,
+                model.ReceiptDate);
 
             TempData["Success"] = $"Товар успешно принят на склад";
             _logger.LogInformation("Приёмка: PartId={PartId}, Quantity={Quantity}, UserId={UserId}",

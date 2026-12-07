@@ -16,6 +16,8 @@
                     <th>Дата</th>
                     <th>Деталь</th>
                     <th class="text-center">Количество</th>
+                    <th>Источник</th>
+                    <th>Поставщик</th>
                     <th>Примечания</th>
                     <th>Выполнил</th>
                 </tr>
@@ -23,10 +25,20 @@
             <tbody>
                 @foreach (var transaction in Model)
                 {
+                    var (sourceBadge, sourceText) = transaction.Source switch
+                    {
+                        ComplectGroup.Domain.Entities.ReceiptSource.Purchase => ("bg-secondary", "🛒 Покупка / остатки"),
+                        ComplectGroup.Domain.Entities.ReceiptSource.FromPlan => ("bg-primary", "🏭 Из плана" + (transaction.ProductionPlanId.HasValue ? $" #{transaction.ProductionPlanId}" : "")),
+                        ComplectGroup.Domain.Entities.ReceiptSource.Transfer => ("bg-info text-dark", "↔ Перемещение"),
+                        ComplectGroup.Domain.Entities.ReceiptSource.Correction => ("bg-warning text-dark", "↩ Корректировка"),
+                        _ => ("bg-light text-dark", transaction.Source.ToString())
+                    };
                     <tr>
                         <td>@transaction.ReceiptDate.ToString("dd.MM.yyyy HH:mm")</td>
                         <td>[@transaction.Part.Chapter.Name] @transaction.Part.Name</td>
                         <td class="text-center"><span class="badge bg-success">@transaction.Quantity</span></td>
+                        <td><span class="badge @sourceBadge">@sourceText</span></td>
+                        <td>@(string.IsNullOrWhiteSpace(transaction.Supplier) ? "—" : transaction.Supplier)</td>
                         <td>@transaction.Notes</td>
                         <td><span class="badge bg-info text-dark">👤 @transaction.UserName</span></td>
                     </tr>

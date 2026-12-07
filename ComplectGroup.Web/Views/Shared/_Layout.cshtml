@@ -37,6 +37,21 @@
                     <li class="nav-item">
                         <a class="nav-link" asp-controller="ProductionPlans" asp-action="Index">📅Планы</a>
                     </li>
+                    <li class="nav-item">
+                        <a class="nav-link" asp-controller="Balancing" asp-action="Index">📊Балансировка</a>
+                    </li>
+                    <li class="nav-item">
+                        <a class="nav-link" asp-controller="BrigadePlans" asp-action="Index">👷Бригады</a>
+                    </li>
+                    <li class="nav-item dropdown">
+                        <a class="nav-link dropdown-toggle" href="#" role="button"
+                           data-bs-toggle="dropdown" aria-expanded="false">📈Отчёты</a>
+                        <ul class="dropdown-menu">
+                            <li><a class="dropdown-item" asp-controller="Reports" asp-action="Dashboard">📊 План / Факт</a></li>
+                            <li><a class="dropdown-item" asp-controller="Reports" asp-action="Deficit">📉 Потребность и дефицит</a></li>
+                            <li><a class="dropdown-item" asp-controller="Reports" asp-action="ProgressJournal">📜 Журнал выработки</a></li>
+                        </ul>
+                    </li>
 
                     <!-- Администрирование (только для администраторов) -->
                     @if (User.IsInRole("Administrator"))

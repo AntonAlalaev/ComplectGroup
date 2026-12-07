@@ -39,7 +39,10 @@
 
                 <div class="form-group mb-3">
                     <label asp-for="PlannedLaborHours" class="form-label">Плановая трудоёмкость (нормо-часы) *</label>
-                    <input asp-for="PlannedLaborHours" type="number" step="0.001" min="0.001" class="form-control" />
+                    @* Инвариантная культура: type=number в браузере понимает только точку *@
+                    <input type="number" name="PlannedLaborHours" id="PlannedLaborHours" step="0.001" min="0.001"
+                           value="@Model.PlannedLaborHours.ToString("0.###", System.Globalization.CultureInfo.InvariantCulture)"
+                           class="form-control" />
                     <span asp-validation-for="PlannedLaborHours" class="text-danger"></span>
                 </div>
 

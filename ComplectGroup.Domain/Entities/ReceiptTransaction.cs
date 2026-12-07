@@ -32,6 +32,12 @@ public class ReceiptTransaction
     public string Notes { get; set; } = string.Empty;
 
     /// <summary>
+    /// Поставщик (для закупленных у сторонних организаций деталей)
+    /// </summary>
+    [System.ComponentModel.DataAnnotations.StringLength(200)]
+    public string? Supplier { get; set; }
+
+    /// <summary>
     /// ID пользователя, выполнившего приёмку
     /// </summary>
     public string UserId { get; set; } = string.Empty;

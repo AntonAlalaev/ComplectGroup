@@ -31,4 +31,11 @@ public interface IAssemblyRepository
     /// Получить строки состава других сборок, в которые входит указанная сборка.
     /// </summary>
     Task<List<AssemblyComponent>> GetParentLinksAsync(int assemblyId, CancellationToken cancellationToken);
+
+    /// <summary>
+    /// Получить строки состава, в которых участвуют указанные детали (для определения сборочной единицы).
+    /// </summary>
+    Task<List<AssemblyComponent>> GetComponentLinksByPartIdsAsync(
+        IReadOnlyCollection<int> partIds,
+        CancellationToken cancellationToken);
 }

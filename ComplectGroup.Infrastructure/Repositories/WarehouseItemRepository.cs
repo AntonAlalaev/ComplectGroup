@@ -18,8 +18,9 @@ public class WarehouseItemRepository : IWarehouseItemRepository
 
     public async Task<WarehouseItem?> GetByPartIdAsync(int partId, CancellationToken ct)
     {
+        // Отслеживаемая сущность: сервис читает, изменяет количество
+        // и сохраняет тем же экземпляром — без конфликта трекинга.
         return await _context.WarehouseItems
-            .AsNoTracking()
             .Include(w => w.Part)
             .ThenInclude(p => p.Chapter)
             .FirstOrDefaultAsync(w => w.PartId == partId, ct);

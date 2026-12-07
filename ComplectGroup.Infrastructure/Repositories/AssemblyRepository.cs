@@ -114,4 +114,21 @@ public class AssemblyRepository : IAssemblyRepository
             .OrderBy(c => c.Assembly.Name)
             .ToListAsync(cancellationToken);
     }
+
+    public async Task<List<AssemblyComponent>> GetComponentLinksByPartIdsAsync(
+        IReadOnlyCollection<int> partIds,
+        CancellationToken cancellationToken)
+    {
+        if (partIds.Count == 0)
+            return new List<AssemblyComponent>();
+
+        var ids = partIds.Distinct().ToList();
+
+        return await _context.AssemblyComponents
+            .AsNoTracking()
+            .Include(c => c.Assembly)
+            .Where(c => c.PartId.HasValue && ids.Contains(c.PartId.Value))
+            .OrderBy(c => c.Assembly.Name)
+            .ToListAsync(cancellationToken);
+    }
 }

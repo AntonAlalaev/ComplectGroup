@@ -34,6 +34,27 @@ public class PartOperationRepository : IPartOperationRepository
         return await Query().FirstOrDefaultAsync(o => o.Id == id, cancellationToken);
     }
 
+    public async Task<List<PartOperation>> GetActiveByPartIdsAsync(
+        IReadOnlyCollection<int> partIds,
+        CancellationToken cancellationToken)
+    {
+        if (partIds.Count == 0)
+            return new List<PartOperation>();
+
+        var ids = partIds.Distinct().ToList();
+
+        return await _context.PartOperations
+            .AsNoTracking()
+            .Include(o => o.Brigade)
+                .ThenInclude(b => b!.OperationGroup)
+            .Include(o => o.OperationType)
+                .ThenInclude(t => t.OperationGroup)
+            .Where(o => o.IsActive && ids.Contains(o.PartId))
+            .OrderBy(o => o.PartId)
+            .ThenBy(o => o.SequenceNumber)
+            .ToListAsync(cancellationToken);
+    }
+
     private IQueryable<PartOperation> Query()
     {
         return _context.PartOperations
@@ -42,6 +63,7 @@ public class PartOperationRepository : IPartOperationRepository
                 .ThenInclude(p => p.Chapter)
             .Include(o => o.Brigade)
             .Include(o => o.OperationType)
+                .ThenInclude(t => t.OperationGroup)
             .OrderBy(o => o.PartId)
             .ThenBy(o => o.SequenceNumber);
     }

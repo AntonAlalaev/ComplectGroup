@@ -1,0 +1,538 @@
+@model ComplectGroup.Application.DTOs.BrigadePlanDto
+@{
+    ViewData["Title"] = $"План бригады — {Model.BrigadeName}";
+    var from = ViewBag.From as string ?? Model.PeriodStart.ToString("yyyy-MM-dd");
+    var to = ViewBag.To as string ?? Model.PeriodEnd.ToString("yyyy-MM-dd");
+    var today = ViewBag.Today as string ?? DateTime.Today.ToString("yyyy-MM-dd");
+    var includeCompleted = ViewBag.IncludeCompleted is bool b && b;
+    var returnUrl = Context.Request.Path + Context.Request.QueryString;
+    var loadClass = Model.PlanLoadPercent > 100 ? "text-danger" : (Model.PlanLoadPercent >= 80 ? "text-warning" : "text-success");
+}
+
+<div class="container-fluid mt-4">
+    <div class="d-flex justify-content-between align-items-start mb-3">
+        <div>
+            <h1 class="mb-1">👷 @Model.BrigadeName</h1>
+            <div class="text-muted">
+                @if (!string.IsNullOrWhiteSpace(Model.OperationGroupName))
+                {
+                    <span>Передел: <strong>@Model.OperationGroupName</strong> · </span>
+                }
+                Период: @Model.PeriodStart.ToString("dd.MM.yyyy") — @Model.PeriodEnd.ToString("dd.MM.yyyy")
+            </div>
+        </div>
+        <div class="d-flex gap-2">
+            <a asp-action="Index" asp-route-from="@from" asp-route-to="@to" class="btn btn-outline-secondary">К списку бригад</a>
+            <a asp-controller="ProductionPlans" asp-action="Index" class="btn btn-outline-secondary">Планы производства</a>
+        </div>
+    </div>
+
+    @if (TempData["Success"] != null)
+    {
+        <div class="alert alert-success alert-dismissible fade show">
+            @TempData["Success"]
+            <button type="button" class="btn-close" data-bs-dismiss="alert"></button>
+        </div>
+    }
+    @if (TempData["Error"] != null)
+    {
+        <div class="alert alert-danger alert-dismissible fade show">
+            @TempData["Error"]
+            <button type="button" class="btn-close" data-bs-dismiss="alert"></button>
+        </div>
+    }
+
+    <form method="get" asp-action="Details" class="row g-2 align-items-end mb-4">
+        <input type="hidden" name="id" value="@Model.BrigadeId" />
+        <div class="col-md-2">
+            <label class="form-label">С</label>
+            <input type="date" name="from" value="@from" class="form-control" />
+        </div>
+        <div class="col-md-2">
+            <label class="form-label">По</label>
+            <input type="date" name="to" value="@to" class="form-control" />
+        </div>
+        <div class="col-md-3">
+            <div class="form-check mt-4">
+                <input class="form-check-input" type="checkbox" name="includeCompleted" value="true" id="includeCompleted"
+                       checked="@includeCompleted" />
+                <label class="form-check-label" for="includeCompleted">Показывать выполненные</label>
+            </div>
+        </div>
+        <div class="col-md-3">
+            <button type="submit" class="btn btn-primary">Применить</button>
+        </div>
+    </form>
+
+    <div class="row g-3 mb-4">
+        <div class="col-lg-2 col-md-4">
+            <div class="card h-100">
+                <div class="card-body py-3">
+                    <div class="text-muted small">Рабочих дней</div>
+                    <div class="fs-4 fw-semibold">@Model.WorkingDays</div>
+                </div>
+            </div>
+        </div>
+        <div class="col-lg-2 col-md-4">
+            <div class="card h-100">
+                <div class="card-body py-3">
+                    <div class="text-muted small">Фонд, ч</div>
+                    <div class="fs-4 fw-semibold">@((Model.FundMinutes / 60m).ToString("0.##"))</div>
+                </div>
+            </div>
+        </div>
+        <div class="col-lg-2 col-md-4">
+            <div class="card h-100">
+                <div class="card-body py-3">
+                    <div class="text-muted small">План, ч</div>
+                    <div class="fs-4 fw-semibold">@Model.PlannedHours.ToString("0.##")</div>
+                </div>
+            </div>
+        </div>
+        <div class="col-lg-2 col-md-4">
+            <div class="card h-100">
+                <div class="card-body py-3">
+                    <div class="text-muted small">Факт, ч</div>
+                    <div class="fs-4 fw-semibold">@Model.ActualHours.ToString("0.##")</div>
+                </div>
+            </div>
+        </div>
+        <div class="col-lg-2 col-md-4">
+            <div class="card h-100">
+                <div class="card-body py-3">
+                    <div class="text-muted small">Загрузка</div>
+                    <div class="fs-4 fw-semibold @loadClass">@Model.PlanLoadPercent.ToString("0.#")%</div>
+                </div>
+            </div>
+        </div>
+        <div class="col-lg-2 col-md-4">
+            <div class="card h-100">
+                <div class="card-body py-3">
+                    <div class="text-muted small">Склад бригады</div>
+                    <div class="fs-4 fw-semibold">@Model.Stock.Sum(s => s.Quantity) <span class="fs-6 text-muted">шт</span></div>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <div class="row g-4">
+        <div class="col-xl-8">
+            <div class="card mb-4">
+                <div class="card-header d-flex justify-content-between align-items-center">
+                    <span class="fw-semibold">Операции бригады</span>
+                    <span class="text-muted small">@Model.Operations.Count операций</span>
+                </div>
+                <div class="card-body p-0">
+                    @if (Model.Operations.Count == 0)
+                    {
+                        <div class="p-3 text-muted">За выбранный период операций нет. Измените период или включите выполненные.</div>
+                    }
+                    else
+                    {
+                        <div class="table-responsive">
+                            <table class="table table-sm table-hover align-middle mb-0">
+                                <thead class="table-light">
+                                    <tr>
+                                        <th>План</th>
+                                        <th>Деталь</th>
+                                        <th>Комплектация</th>
+                                        <th>Отгрузка</th>
+                                        <th>Операция</th>
+                                        <th class="text-end">План</th>
+                                        <th class="text-end">Факт</th>
+                                        <th class="text-end">Остаток</th>
+                                        <th class="text-end">Склад</th>
+                                        <th>Статус</th>
+                                        <th></th>
+                                    </tr>
+                                </thead>
+                                <tbody>
+                                    @foreach (var op in Model.Operations)
+                                    {
+                                        var collapseId = $"op-{op.PlannedOperationId}";
+                                        <tr>
+                                            <td>
+                                                <a asp-controller="ProductionPlans" asp-action="Details" asp-route-id="@op.PlanId"
+                                                   target="_blank" class="text-decoration-none">#@op.PlanId</a>
+                                            </td>
+                                            <td>
+                                                <div class="fw-semibold">@op.PartName</div>
+                                                <div class="text-muted small">@op.ChapterName</div>
+                                            </td>
+                                            <td>@(string.IsNullOrWhiteSpace(op.ComplectationNumber) ? "—" : op.ComplectationNumber)</td>
+                                            <td>
+                                                @if (op.ShipmentDate.HasValue)
+                                                {
+                                                    var overdue = op.ShipmentDate.Value.ToDateTime(TimeOnly.MinValue) < DateTime.Today
+                                                                  && op.StatusCode != (int)ComplectGroup.Domain.Entities.Planning.PlannedOperationStatus.Completed;
+                                                    <span class="@(overdue ? "text-danger fw-semibold" : "")">
+                                                        @op.ShipmentDate.Value.ToString("dd.MM.yyyy")
+                                                    </span>
+                                                }
+                                                else
+                                                {
+                                                    <span class="text-muted">—</span>
+                                                }
+                                            </td>
+                                            <td>
+                                                <div>@op.OperationTypeCode</div>
+                                                <div class="text-muted small">@op.OperationTypeName · №@op.SequenceNumber</div>
+                                            </td>
+                                            <td class="text-end">
+                                                <div>@op.PlannedQuantity шт</div>
+                                                <div class="text-muted small">@op.PlannedHours.ToString("0.##") ч</div>
+                                            </td>
+                                            <td class="text-end">
+                                                <div>@op.ActualQuantity шт</div>
+                                                <div class="text-muted small">@op.ActualHours.ToString("0.##") ч</div>
+                                            </td>
+                                            <td class="text-end">@op.RemainingQuantity шт</td>
+                                            <td class="text-end">
+                                                @if (op.IsFirstOperation)
+                                                {
+                                                    <span class="text-muted" title="Первая операция — заготовки не со склада бригады">—</span>
+                                                }
+                                                else
+                                                {
+                                                    <span title="Доступно для входа в операцию">@op.AvailableInput шт</span>
+                                                }
+                                                @if (op.IsFinalOperation)
+                                                {
+                                                    <div class="small text-muted" title="Остаток готовой продукции на складе бригады">
+                                                        ГП: @op.StockQuantity
+                                                    </div>
+                                                }
+                                            </td>
+                                            <td><span class="badge bg-secondary">@op.Status</span></td>
+                                            <td class="text-end text-nowrap">
+                                                <button class="btn btn-sm btn-outline-primary" type="button"
+                                                        data-bs-toggle="collapse" data-bs-target="#@collapseId"
+                                                        aria-expanded="false" aria-controls="@collapseId">
+                                                    Выработка
+                                                </button>
+                                            </td>
+                                        </tr>
+                                        <tr class="collapse" id="@collapseId">
+                                            <td colspan="11" class="bg-light">
+                                                <div class="row g-3 p-2">
+                                                    <div class="col-lg-5">
+                                                        <div class="fw-semibold mb-2">Добавить выработку</div>
+                                                        @if (!op.IsFirstOperation && op.AvailableInput <= 0)
+                                                        {
+                                                            <div class="alert alert-warning py-2 mb-2 small">
+                                                                На складе бригады нет полуфабрикатов этой детали.
+                                                                Дождитесь передачи с предыдущего передела.
+                                                            </div>
+                                                        }
+                                                        <form method="post" asp-action="AddProgress" class="row g-2">
+                                                            @Html.AntiForgeryToken()
+                                                            <input type="hidden" name="planId" value="@op.PlanId" />
+                                                            <input type="hidden" name="operationId" value="@op.PlannedOperationId" />
+                                                            <input type="hidden" name="returnUrl" value="@returnUrl" />
+                                                            <div class="col-3">
+                                                                <label class="form-label small">Дата</label>
+                                                                <input type="date" name="entryDate" value="@today" class="form-control form-control-sm" />
+                                                            </div>
+                                                            <div class="col-2">
+                                                                <label class="form-label small">Шт</label>
+                                                                <input type="number" name="quantity" min="0" step="1" value="0"
+                                                                       class="form-control form-control-sm" />
+                                                            </div>
+                                                            <div class="col-2">
+                                                                <label class="form-label small">Часы</label>
+                                                                <input type="number" name="hours" min="0" step="0.01" value="0"
+                                                                       class="form-control form-control-sm" />
+                                                            </div>
+                                                            <div class="col-5">
+                                                                <label class="form-label small">Примечание</label>
+                                                                <input type="text" name="notes" class="form-control form-control-sm" />
+                                                            </div>
+                                                            <div class="col-12">
+                                                                <button type="submit" class="btn btn-sm btn-success">+ Внести выработку</button>
+                                                            </div>
+                                                        </form>
+                                                    </div>
+                                                    <div class="col-lg-7">
+                                                        <div class="fw-semibold mb-2">Дневные записи</div>
+                                                        @if (op.ProgressEntries.Count == 0)
+                                                        {
+                                                            <div class="text-muted small">Записей ещё нет.</div>
+                                                        }
+                                                        else
+                                                        {
+                                                            <div class="table-responsive">
+                                                                <table class="table table-sm bg-white align-middle mb-0">
+                                                                    <thead>
+                                                                        <tr>
+                                                                            <th>Дата</th>
+                                                                            <th class="text-end">Шт</th>
+                                                                            <th class="text-end">Часы</th>
+                                                                            <th>Примечание</th>
+                                                                            <th>Кто</th>
+                                                                            <th></th>
+                                                                        </tr>
+                                                                    </thead>
+                                                                    <tbody>
+                                                                        @foreach (var e in op.ProgressEntries)
+                                                                        {
+                                                                            <tr>
+                                                                                <td colspan="6" class="p-1">
+                                                                                    <form method="post" asp-action="UpdateProgress"
+                                                                                          class="row g-1 align-items-center">
+                                                                                        @Html.AntiForgeryToken()
+                                                                                        <input type="hidden" name="planId" value="@op.PlanId" />
+                                                                                        <input type="hidden" name="operationId" value="@op.PlannedOperationId" />
+                                                                                        <input type="hidden" name="entryId" value="@e.Id" />
+                                                                                        <input type="hidden" name="returnUrl" value="@returnUrl" />
+                                                                                        <div class="col-2">
+                                                                                            <input type="date" name="entryDate"
+                                                                                                   value="@e.EntryDate.ToString("yyyy-MM-dd")"
+                                                                                                   class="form-control form-control-sm" />
+                                                                                        </div>
+                                                                                        <div class="col-1">
+                                                                                            <input type="number" name="quantity" min="0" step="1"
+                                                                                                   value="@e.Quantity" class="form-control form-control-sm" />
+                                                                                        </div>
+                                                                                        <div class="col-1">
+                                                                                            <input type="number" name="hours" min="0" step="0.01"
+                                                                                                   value="@e.Hours.ToString("0.##", System.Globalization.CultureInfo.InvariantCulture)" class="form-control form-control-sm" />
+                                                                                        </div>
+                                                                                        <div class="col-3">
+                                                                                            <input type="text" name="notes" value="@e.Notes"
+                                                                                                   placeholder="примечание" class="form-control form-control-sm" />
+                                                                                        </div>
+                                                                                        <div class="col-2">
+                                                                                            <input type="text" name="reason" placeholder="причина правки"
+                                                                                                   class="form-control form-control-sm" title="Причина изменения" />
+                                                                                        </div>
+                                                                                        <div class="col-2 text-muted small text-truncate" title="@e.UserId">
+                                                                                            @(string.IsNullOrWhiteSpace(e.UserId) ? "—" : e.UserId)
+                                                                                        </div>
+                                                                                        <div class="col-1 text-end">
+                                                                                            <button type="submit" class="btn btn-sm btn-outline-primary"
+                                                                                                    title="Сохранить изменения">💾</button>
+                                                                                        </div>
+                                                                                    </form>
+                                                                                </td>
+                                                                            </tr>
+                                                                            <tr>
+                                                                                <td colspan="6" class="border-0 pt-0">
+                                                                                    <form method="post" asp-action="DeleteProgress"
+                                                                                          class="d-flex gap-1 justify-content-end"
+                                                                                          onsubmit="return confirm('Удалить запись выработки от @e.EntryDate.ToString("dd.MM.yyyy")? Остатки склада будут скорректированы.');">
+                                                                                        @Html.AntiForgeryToken()
+                                                                                        <input type="hidden" name="planId" value="@op.PlanId" />
+                                                                                        <input type="hidden" name="operationId" value="@op.PlannedOperationId" />
+                                                                                        <input type="hidden" name="entryId" value="@e.Id" />
+                                                                                        <input type="hidden" name="returnUrl" value="@returnUrl" />
+                                                                                        <input type="text" name="reason" placeholder="причина удаления"
+                                                                                               class="form-control form-control-sm" style="max-width:220px;" />
+                                                                                        <button type="submit" class="btn btn-sm btn-outline-danger">Удалить</button>
+                                                                                    </form>
+                                                                                </td>
+                                                                            </tr>
+                                                                        }
+                                                                    </tbody>
+                                                                </table>
+                                                            </div>
+                                                        }
+                                                    </div>
+                                                    @if (op.IsFinalOperation && (op.StockQuantity > 0 || op.HandedOverQuantity > 0))
+                                                    {
+                                                        <div class="col-12">
+                                                            <div class="border-top pt-2">
+                                                                <div class="fw-semibold mb-1">Сдача на склад готовой продукции</div>
+                                                                @if (op.StockQuantity > 0)
+                                                                {
+                                                                    <form method="post" asp-action="Handover" class="d-flex gap-2 align-items-end"
+                                                                          onsubmit="return confirm('Сдать детали на склад готовой продукции?');">
+                                                                        @Html.AntiForgeryToken()
+                                                                        <input type="hidden" name="planId" value="@op.PlanId" />
+                                                                        <input type="hidden" name="operationId" value="@op.PlannedOperationId" />
+                                                                        <input type="hidden" name="returnUrl" value="@returnUrl" />
+                                                                        <div>
+                                                                            <label class="form-label small mb-0">Количество, шт</label>
+                                                                            <input type="number" name="quantity" min="1" max="@op.StockQuantity"
+                                                                                   value="@op.StockQuantity" class="form-control form-control-sm" style="width:120px;" />
+                                                                        </div>
+                                                                        <button type="submit" class="btn btn-sm btn-success">
+                                                                            📦 Сдать на склад ГП
+                                                                        </button>
+                                                                        <span class="text-muted small">доступно @op.StockQuantity шт</span>
+                                                                    </form>
+                                                                }
+                                                                else
+                                                                {
+                                                                    <div class="text-muted small">
+                                                                        На складе бригады нет готовых деталей для сдачи.
+                                                                    </div>
+                                                                }
+                                                                @if (op.HandedOverQuantity > 0)
+                                                                {
+                                                                    <div class="fw-semibold mb-1 mt-3">↩ Корректировка сдачи — возврат со склада ГП</div>
+                                                                    <form method="post" asp-action="ReturnFromWarehouse" class="d-flex gap-2 align-items-end"
+                                                                          onsubmit="return confirm('Вернуть детали со склада ГП на склад бригады? Со склада будет оформлена отгрузка.');">
+                                                                        @Html.AntiForgeryToken()
+                                                                        <input type="hidden" name="planId" value="@op.PlanId" />
+                                                                        <input type="hidden" name="operationId" value="@op.PlannedOperationId" />
+                                                                        <input type="hidden" name="returnUrl" value="@returnUrl" />
+                                                                        <div>
+                                                                            <label class="form-label small mb-0">Вернуть, шт</label>
+                                                                            <input type="number" name="quantity" min="1" max="@op.HandedOverQuantity"
+                                                                                   value="1" class="form-control form-control-sm" style="width:120px;" />
+                                                                        </div>
+                                                                        <div>
+                                                                            <label class="form-label small mb-0">Причина</label>
+                                                                            <input type="text" name="notes" placeholder="например: брак обнаружен на складе"
+                                                                                   class="form-control form-control-sm" style="width:260px;" />
+                                                                        </div>
+                                                                        <button type="submit" class="btn btn-sm btn-outline-warning">
+                                                                            ↩ Вернуть на склад бригады
+                                                                        </button>
+                                                                        <span class="text-muted small">чисто сдано: @op.HandedOverQuantity шт</span>
+                                                                    </form>
+                                                                }
+                                                            </div>
+                                                        </div>
+                                                    }
+                                                    @if (op.Audit.Count > 0)
+                                                    {
+                                                        <div class="col-12">
+                                                            <div class="border-top pt-2">
+                                                                <div class="fw-semibold mb-1">Журнал изменений выработки</div>
+                                                                <div class="table-responsive">
+                                                                    <table class="table table-sm table-bordered bg-white mb-0">
+                                                                        <thead class="table-light">
+                                                                            <tr>
+                                                                                <th>Когда</th>
+                                                                                <th>Действие</th>
+                                                                                <th>День</th>
+                                                                                <th class="text-end">Было, шт</th>
+                                                                                <th class="text-end">Стало, шт</th>
+                                                                                <th class="text-end">Было, ч</th>
+                                                                                <th class="text-end">Стало, ч</th>
+                                                                                <th>Кто</th>
+                                                                                <th>Причина</th>
+                                                                            </tr>
+                                                                        </thead>
+                                                                        <tbody>
+                                                                            @foreach (var a in op.Audit)
+                                                                            {
+                                                                                <tr>
+                                                                                    <td class="small text-nowrap">@a.ChangedAt.ToLocalTime().ToString("dd.MM HH:mm")</td>
+                                                                                    <td class="small">@a.Action</td>
+                                                                                    <td class="small">@a.EntryDate.ToString("dd.MM.yyyy")</td>
+                                                                                    <td class="text-end">@a.OldQuantity</td>
+                                                                                    <td class="text-end">@a.NewQuantity</td>
+                                                                                    <td class="text-end">@a.OldHours.ToString("0.##")</td>
+                                                                                    <td class="text-end">@a.NewHours.ToString("0.##")</td>
+                                                                                    <td class="small text-truncate" style="max-width:120px;" title="@a.UserId">@a.UserId</td>
+                                                                                    <td class="small">@a.Reason</td>
+                                                                                </tr>
+                                                                            }
+                                                                        </tbody>
+                                                                    </table>
+                                                                </div>
+                                                            </div>
+                                                        </div>
+                                                    }
+                                                </div>
+                                            </td>
+                                        </tr>
+                                    }
+                                </tbody>
+                            </table>
+                        </div>
+                    }
+                </div>
+            </div>
+        </div>
+
+        <div class="col-xl-4">
+            <div class="card mb-4">
+                <div class="card-header fw-semibold">Склад бригады (полуфабрикаты)</div>
+                <div class="card-body p-0">
+                    @if (Model.Stock.Count == 0)
+                    {
+                        <div class="p-3 text-muted small">Склад пуст.</div>
+                    }
+                    else
+                    {
+                        <table class="table table-sm mb-0">
+                            <thead class="table-light">
+                                <tr>
+                                    <th>Деталь</th>
+                                    <th>Назначение</th>
+                                    <th class="text-end">Кол-во</th>
+                                    <th>Обновлён</th>
+                                </tr>
+                            </thead>
+                            <tbody>
+                                @foreach (var s in Model.Stock)
+                                {
+                                    <tr>
+                                        <td>
+                                            <div>@s.PartName</div>
+                                            <div class="text-muted small">@s.ChapterName</div>
+                                        </td>
+                                        <td class="small">@s.Kind</td>
+                                        <td class="text-end fw-semibold">@s.Quantity</td>
+                                        <td class="text-muted small">@s.LastModifiedDate.ToLocalTime().ToString("dd.MM HH:mm")</td>
+                                    </tr>
+                                }
+                            </tbody>
+                        </table>
+                    }
+                </div>
+            </div>
+
+            <div class="card">
+                <div class="card-header fw-semibold">История перемещений</div>
+                <div class="card-body p-0">
+                    @if (Model.Transfers.Count == 0)
+                    {
+                        <div class="p-3 text-muted small">Перемещений за период нет.</div>
+                    }
+                    else
+                    {
+                        <div class="table-responsive">
+                            <table class="table table-sm mb-0">
+                                <thead class="table-light">
+                                    <tr>
+                                        <th>Дата</th>
+                                        <th>Деталь</th>
+                                        <th class="text-end">Шт</th>
+                                        <th>Куда</th>
+                                    </tr>
+                                </thead>
+                                <tbody>
+                                    @foreach (var t in Model.Transfers)
+                                    {
+                                        <tr class="@(t.IsReversed ? "text-decoration-line-through text-muted" : "")">
+                                            <td>@t.TransferDate.ToString("dd.MM")</td>
+                                            <td>
+                                                <div>@t.PartName</div>
+                                                <div class="text-muted small">@t.Kind</div>
+                                            </td>
+                                            <td class="text-end">@t.Quantity</td>
+                                            <td class="small">
+                                                @if (string.IsNullOrWhiteSpace(t.ToWarehouseName))
+                                                {
+                                                    <span class="text-muted">—</span>
+                                                }
+                                                else
+                                                {
+                                                    @t.ToWarehouseName
+                                                }
+                                            </td>
+                                        </tr>
+                                    }
+                                </tbody>
+                            </table>
+                        </div>
+                    }
+                </div>
+            </div>
+        </div>
+    </div>
+</div>

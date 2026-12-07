@@ -70,7 +70,9 @@ public class WarehouseService : IWarehouseService
         string userId,
         CancellationToken ct,
         Domain.Entities.ReceiptSource source = Domain.Entities.ReceiptSource.Purchase,
-        int? productionPlanId = null)
+        int? productionPlanId = null,
+        string? supplier = null,
+        DateTime? receiptDate = null)
     {
         // Проверяем существование Part
         var part = await _partRepo.GetByIdAsync(partId, ct)
@@ -98,7 +100,6 @@ public class WarehouseService : IWarehouseService
         {
             warehouseItem.AvailableQuantity += quantity;
             warehouseItem.LastModifiedDate = DateTime.Now;
-            warehouseItem.Part = null!;
             await _warehouseRepo.UpdateAsync(warehouseItem, ct);
         }
 
@@ -108,8 +109,9 @@ public class WarehouseService : IWarehouseService
             PartId = partId,    // ← только FK
             Part = null!,       // ← НЕ загружаем Part
             Quantity = quantity,
-            ReceiptDate = DateTime.Now,
+            ReceiptDate = (receiptDate ?? DateTime.Now),
             Notes = notes,
+            Supplier = string.IsNullOrWhiteSpace(supplier) ? null : supplier.Trim(),
             UserId = userId,
             Source = source,
             ProductionPlanId = productionPlanId
@@ -128,6 +130,9 @@ public class WarehouseService : IWarehouseService
             Quantity = transaction.Quantity,
             ReceiptDate = transaction.ReceiptDate,
             Notes = transaction.Notes,
+            Supplier = transaction.Supplier,
+            Source = transaction.Source,
+            ProductionPlanId = transaction.ProductionPlanId,
             UserId = userId,
             UserName = "", // Будет заполнено в контроллере
             Part = new PartDto
@@ -153,6 +158,7 @@ public class WarehouseService : IWarehouseService
             Quantity = t.Quantity,
             ReceiptDate = t.ReceiptDate,
             Notes = t.Notes,
+            Supplier = t.Supplier,
             UserId = t.UserId,
             UserName = string.Empty, // Будет заполнено в контроллере
             Source = t.Source,
@@ -179,6 +185,7 @@ public class WarehouseService : IWarehouseService
             Quantity = t.Quantity,
             ReceiptDate = t.ReceiptDate,
             Notes = t.Notes,
+            Supplier = t.Supplier,
             UserId = t.UserId,
             UserName = string.Empty, // Будет заполнено в контроллере
             Source = t.Source,
@@ -237,7 +244,6 @@ public class WarehouseService : IWarehouseService
         // Обновляем склад
         warehouseItem.AvailableQuantity -= quantity;
         warehouseItem.LastModifiedDate = DateTime.Now;
-        warehouseItem.Part = null!;
         await _warehouseRepo.UpdateAsync(warehouseItem, ct);
 
         // Обновляем PositionShipment
@@ -330,7 +336,6 @@ public class WarehouseService : IWarehouseService
         // Обновляем склад
         warehouseItem.AvailableQuantity -= quantity;
         warehouseItem.LastModifiedDate = DateTime.Now;
-        warehouseItem.Part = null!;
         await _warehouseRepo.UpdateAsync(warehouseItem, ct);
 
         // Создаём транзакцию отгрузки БЕЗ привязки к позиции
@@ -490,6 +495,9 @@ public class WarehouseService : IWarehouseService
             Quantity = transaction.Quantity,
             ReceiptDate = transaction.ReceiptDate,
             Notes = transaction.Notes,
+            Supplier = transaction.Supplier,
+            Source = transaction.Source,
+            ProductionPlanId = transaction.ProductionPlanId,
             Part = new PartDto
             {
                 Id = transaction.Part.Id,

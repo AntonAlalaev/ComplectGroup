@@ -221,12 +221,18 @@ public class ProductionPlansController : Controller
 
     [HttpPost]
     [ValidateAntiForgeryToken]
-    public async Task<IActionResult> Close(int planId, CancellationToken cancellationToken)
+    public async Task<IActionResult> Close(int planId, bool allowIncomplete, CancellationToken cancellationToken)
     {
         try
         {
-            await _planService.CloseAsync(planId, cancellationToken);
-            TempData["Success"] = "План закрыт";
+            var summary = await _planService.CloseAsync(planId, allowIncomplete, cancellationToken);
+
+            if (summary.ItemsIncomplete == 0)
+                TempData["Success"] = $"План закрыт. Все позиции выполнены и сданы ({summary.ItemsTotal} поз.).";
+            else
+                TempData["Warning"] = $"План закрыт с остатками: позиций выполнено полностью {summary.ItemsComplete} из {summary.ItemsTotal}, " +
+                                      $"не выпущено {summary.RemainingProduction} шт, не сдано {summary.RemainingHandover} шт. " +
+                                      $"Используйте «Перебалансировать остаток», чтобы перенести невыполненное в новый план.";
         }
         catch (Exception ex)
         {
@@ -235,6 +241,54 @@ public class ProductionPlansController : Controller
         }
 
         return RedirectToAction(nameof(Details), new { id = planId });
+    }
+
+    [HttpPost]
+    [ValidateAntiForgeryToken]
+    public async Task<IActionResult> SetItemPriority(
+        int planId,
+        int itemId,
+        int priority,
+        CancellationToken cancellationToken)
+    {
+        try
+        {
+            await _planService.SetItemPriorityAsync(planId, itemId, priority, cancellationToken);
+            TempData["Success"] = "Приоритет позиции обновлён";
+        }
+        catch (Exception ex)
+        {
+            _logger.LogError(ex, "Ошибка при изменении приоритета позиции {ItemId} плана {PlanId}", itemId, planId);
+            TempData["Error"] = ex.Message;
+        }
+
+        return RedirectToAction(nameof(Details), new { id = planId });
+    }
+
+    [HttpPost]
+    [ValidateAntiForgeryToken]
+    public async Task<IActionResult> CreateRemaining(
+        int planId,
+        DateTime periodStart,
+        DateTime periodEnd,
+        bool allowOverlap,
+        CancellationToken cancellationToken)
+    {
+        try
+        {
+            var userId = _userManager.GetUserId(User) ?? string.Empty;
+            var newPlan = await _planService.CreateRemainingPlanAsync(
+                planId, periodStart, periodEnd, allowOverlap, userId, cancellationToken);
+
+            TempData["Success"] = $"Создан план #{newPlan.Id} на остаток плана #{planId}: позиций {newPlan.Items.Count}";
+            return RedirectToAction(nameof(Details), new { id = newPlan.Id });
+        }
+        catch (Exception ex)
+        {
+            _logger.LogError(ex, "Ошибка при перебалансировке плана {PlanId}", planId);
+            TempData["Error"] = ex.Message;
+            return RedirectToAction(nameof(Details), new { id = planId });
+        }
     }
 
     [HttpPost]
@@ -265,30 +319,6 @@ public class ProductionPlansController : Controller
         return RedirectBack(returnUrl, planId);
     }
 
-    [HttpPost]
-    [ValidateAntiForgeryToken]
-    public async Task<IActionResult> Handover(
-        int planId,
-        int itemId,
-        int quantity,
-        string? returnUrl,
-        CancellationToken cancellationToken)
-    {
-        try
-        {
-            var userId = _userManager.GetUserId(User) ?? string.Empty;
-            await _planService.HandoverToWarehouseAsync(planId, itemId, quantity, userId, cancellationToken);
-            TempData["Success"] = $"Сдано на склад: {quantity} шт";
-        }
-        catch (Exception ex)
-        {
-            _logger.LogError(ex, "Ошибка при сдаче на склад позиции {ItemId} плана {PlanId}", itemId, planId);
-            TempData["Error"] = ex.Message;
-        }
-
-        return RedirectBack(returnUrl, planId);
-    }
-
     private IActionResult RedirectBack(string? returnUrl, int planId)
     {
         if (!string.IsNullOrWhiteSpace(returnUrl) && Url.IsLocalUrl(returnUrl))
@@ -307,7 +337,8 @@ public class ProductionPlansController : Controller
     {
         try
         {
-            await _planService.SkipOperationAsync(planId, operationId, reason, cancellationToken);
+            var userId = _userManager.GetUserId(User) ?? string.Empty;
+            await _planService.SkipOperationAsync(planId, operationId, reason, userId, cancellationToken);
             TempData["Success"] = "Операция пропущена";
         }
         catch (Exception ex)

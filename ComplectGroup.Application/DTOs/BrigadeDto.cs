@@ -14,6 +14,36 @@ public class BrigadeDto
     public bool IsActive { get; set; }
 
     /// <summary>
+    /// Численность бригады, человек
+    /// </summary>
+    public int Headcount { get; set; } = 1;
+
+    /// <summary>
+    /// Продолжительность смены, минут
+    /// </summary>
+    public int ShiftMinutes { get; set; } = 480;
+
+    /// <summary>
+    /// Количество смен в сутки
+    /// </summary>
+    public int ShiftsPerDay { get; set; } = 1;
+
+    /// <summary>
+    /// Количество рабочих дней в неделю
+    /// </summary>
+    public int WorkingDaysPerWeek { get; set; } = 5;
+
+    /// <summary>
+    /// Основной передел (группа операций)
+    /// </summary>
+    public int? OperationGroupId { get; set; }
+
+    /// <summary>
+    /// Название основного передела
+    /// </summary>
+    public string? OperationGroupName { get; set; }
+
+    /// <summary>
     /// Количество операций, выполняемых бригадой
     /// </summary>
     public int OperationsCount { get; set; }

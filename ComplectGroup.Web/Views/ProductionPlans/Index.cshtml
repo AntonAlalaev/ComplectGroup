@@ -9,6 +9,8 @@
             <h1>📅 Производственные планы</h1>
         </div>
         <div class="col-md-4 text-end">
+            <a asp-controller="Balancing" asp-action="Index" class="btn btn-success">Балансировка</a>
+            <a asp-controller="BrigadePlans" asp-action="Index" class="btn btn-warning">Планы бригад</a>
             <a asp-action="Create" class="btn btn-primary">
                 <i class="bi bi-plus-lg"></i> Создать план
             </a>
@@ -46,6 +48,10 @@
                             <td>@plan.PeriodStart.ToString("dd.MM.yyyy") – @plan.PeriodEnd.ToString("dd.MM.yyyy")</td>
                             <td>
                                 <span class="badge bg-secondary">@plan.Status</span>
+                                @if (plan.KindCode == 1)
+                                {
+                                    <span class="badge bg-success">Балансировка</span>
+                                }
                             </td>
                             <td>@plan.Items.Count</td>
                             <td>@plan.TotalOperations</td>

@@ -223,6 +223,166 @@ namespace ComplectGroup.Infrastructure.Migrations
                         .HasMaxLength(1000)
                         .HasColumnType("TEXT");
 
+                    b.Property<int>("Headcount")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("INTEGER")
+                        .HasDefaultValue(1);
+
+                    b.Property<bool>("IsActive")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("INTEGER")
+                        .HasDefaultValue(true);
+
+                    b.Property<string>("Name")
+                        .IsRequired()
+                        .HasMaxLength(200)
+                        .HasColumnType("TEXT");
+
+                    b.Property<int?>("OperationGroupId")
+                        .HasColumnType("INTEGER");
+
+                    b.Property<int>("ShiftMinutes")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("INTEGER")
+                        .HasDefaultValue(480);
+
+                    b.Property<int>("ShiftsPerDay")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("INTEGER")
+                        .HasDefaultValue(1);
+
+                    b.Property<int>("WorkingDaysPerWeek")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("INTEGER")
+                        .HasDefaultValue(5);
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("Name")
+                        .IsUnique();
+
+                    b.HasIndex("OperationGroupId");
+
+                    b.ToTable("Brigades", (string)null);
+                });
+
+            modelBuilder.Entity("ComplectGroup.Domain.Entities.Planning.BrigadeStockItem", b =>
+                {
+                    b.Property<int>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("INTEGER");
+
+                    b.Property<int>("BrigadeWarehouseId")
+                        .HasColumnType("INTEGER");
+
+                    b.Property<int>("Kind")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("INTEGER")
+                        .HasDefaultValue(0);
+
+                    b.Property<DateTime>("LastModifiedDate")
+                        .HasColumnType("TEXT");
+
+                    b.Property<int>("PartId")
+                        .HasColumnType("INTEGER");
+
+                    b.Property<int>("Quantity")
+                        .HasColumnType("INTEGER");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("PartId");
+
+                    b.HasIndex("BrigadeWarehouseId", "PartId", "Kind")
+                        .IsUnique();
+
+                    b.ToTable("BrigadeStockItems", (string)null);
+                });
+
+            modelBuilder.Entity("ComplectGroup.Domain.Entities.Planning.BrigadeTransfer", b =>
+                {
+                    b.Property<int>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("INTEGER");
+
+                    b.Property<DateTime>("CreatedAt")
+                        .HasColumnType("TEXT");
+
+                    b.Property<int?>("FromBrigadeWarehouseId")
+                        .HasColumnType("INTEGER");
+
+                    b.Property<bool>("IsReversed")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("INTEGER")
+                        .HasDefaultValue(false);
+
+                    b.Property<int>("Kind")
+                        .HasColumnType("INTEGER");
+
+                    b.Property<string>("Notes")
+                        .HasMaxLength(1000)
+                        .HasColumnType("TEXT");
+
+                    b.Property<int?>("OperationProgressEntryId")
+                        .HasColumnType("INTEGER");
+
+                    b.Property<int>("PartId")
+                        .HasColumnType("INTEGER");
+
+                    b.Property<int?>("PlannedOperationId")
+                        .HasColumnType("INTEGER");
+
+                    b.Property<int?>("ProductionPlanId")
+                        .HasColumnType("INTEGER");
+
+                    b.Property<int>("Quantity")
+                        .HasColumnType("INTEGER");
+
+                    b.Property<DateTime?>("ReversedAt")
+                        .HasColumnType("TEXT");
+
+                    b.Property<string>("ReversedBy")
+                        .HasColumnType("TEXT");
+
+                    b.Property<int?>("ToBrigadeWarehouseId")
+                        .HasColumnType("INTEGER");
+
+                    b.Property<DateTime>("TransferDate")
+                        .HasColumnType("TEXT");
+
+                    b.Property<string>("UserId")
+                        .IsRequired()
+                        .HasMaxLength(450)
+                        .HasColumnType("TEXT");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("FromBrigadeWarehouseId");
+
+                    b.HasIndex("OperationProgressEntryId");
+
+                    b.HasIndex("PartId");
+
+                    b.HasIndex("PlannedOperationId");
+
+                    b.HasIndex("ProductionPlanId");
+
+                    b.HasIndex("ToBrigadeWarehouseId");
+
+                    b.HasIndex("TransferDate");
+
+                    b.ToTable("BrigadeTransfers", (string)null);
+                });
+
+            modelBuilder.Entity("ComplectGroup.Domain.Entities.Planning.BrigadeWarehouse", b =>
+                {
+                    b.Property<int>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("INTEGER");
+
+                    b.Property<int>("BrigadeId")
+                        .HasColumnType("INTEGER");
+
                     b.Property<bool>("IsActive")
                         .ValueGeneratedOnAdd()
                         .HasColumnType("INTEGER")
@@ -235,10 +395,10 @@ namespace ComplectGroup.Infrastructure.Migrations
 
                     b.HasKey("Id");
 
-                    b.HasIndex("Name")
+                    b.HasIndex("BrigadeId")
                         .IsUnique();
 
-                    b.ToTable("Brigades", (string)null);
+                    b.ToTable("BrigadeWarehouses", (string)null);
                 });
 
             modelBuilder.Entity("ComplectGroup.Domain.Entities.Planning.OperationGroup", b =>
@@ -262,6 +422,59 @@ namespace ComplectGroup.Infrastructure.Migrations
                         .IsUnique();
 
                     b.ToTable("OperationGroups", (string)null);
+                });
+
+            modelBuilder.Entity("ComplectGroup.Domain.Entities.Planning.OperationProgressAudit", b =>
+                {
+                    b.Property<int>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("INTEGER");
+
+                    b.Property<int>("Action")
+                        .HasColumnType("INTEGER");
+
+                    b.Property<DateTime>("ChangedAt")
+                        .HasColumnType("TEXT");
+
+                    b.Property<DateTime>("EntryDate")
+                        .HasColumnType("TEXT");
+
+                    b.Property<decimal>("NewHours")
+                        .HasPrecision(10, 2)
+                        .HasColumnType("TEXT");
+
+                    b.Property<int>("NewQuantity")
+                        .HasColumnType("INTEGER");
+
+                    b.Property<decimal>("OldHours")
+                        .HasPrecision(10, 2)
+                        .HasColumnType("TEXT");
+
+                    b.Property<int>("OldQuantity")
+                        .HasColumnType("INTEGER");
+
+                    b.Property<int?>("OperationProgressEntryId")
+                        .HasColumnType("INTEGER");
+
+                    b.Property<int>("PlannedOperationId")
+                        .HasColumnType("INTEGER");
+
+                    b.Property<string>("Reason")
+                        .HasMaxLength(1000)
+                        .HasColumnType("TEXT");
+
+                    b.Property<string>("UserId")
+                        .IsRequired()
+                        .HasMaxLength(450)
+                        .HasColumnType("TEXT");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("ChangedAt");
+
+                    b.HasIndex("PlannedOperationId");
+
+                    b.ToTable("OperationProgressAudits", (string)null);
                 });
 
             modelBuilder.Entity("ComplectGroup.Domain.Entities.Planning.OperationProgressEntry", b =>
@@ -436,6 +649,11 @@ namespace ComplectGroup.Infrastructure.Migrations
                         .ValueGeneratedOnAdd()
                         .HasColumnType("INTEGER");
 
+                    b.Property<int>("Kind")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("INTEGER")
+                        .HasDefaultValue(0);
+
                     b.Property<string>("Notes")
                         .HasMaxLength(2000)
                         .HasColumnType("TEXT");
@@ -462,8 +680,16 @@ namespace ComplectGroup.Infrastructure.Migrations
                         .ValueGeneratedOnAdd()
                         .HasColumnType("INTEGER");
 
+                    b.Property<int?>("ComplectationId")
+                        .HasColumnType("INTEGER");
+
                     b.Property<int>("PartId")
                         .HasColumnType("INTEGER");
+
+                    b.Property<int>("Priority")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("INTEGER")
+                        .HasDefaultValue(2);
 
                     b.Property<int>("ProductionPlanId")
                         .HasColumnType("INTEGER");
@@ -471,14 +697,23 @@ namespace ComplectGroup.Infrastructure.Migrations
                     b.Property<int>("Quantity")
                         .HasColumnType("INTEGER");
 
+                    b.Property<DateOnly?>("ShipmentDate")
+                        .HasColumnType("TEXT");
+
+                    b.Property<int?>("SourcePositionId")
+                        .HasColumnType("INTEGER");
+
                     b.Property<int?>("SourceRequirementId")
                         .HasColumnType("INTEGER");
 
                     b.HasKey("Id");
 
+                    b.HasIndex("ComplectationId");
+
                     b.HasIndex("PartId");
 
-                    b.HasIndex("ProductionPlanId");
+                    b.HasIndex("ProductionPlanId", "PartId", "ComplectationId")
+                        .IsUnique();
 
                     b.ToTable("ProductionPlanItems", (string)null);
                 });
@@ -560,6 +795,10 @@ namespace ComplectGroup.Infrastructure.Migrations
                         .ValueGeneratedOnAdd()
                         .HasColumnType("INTEGER")
                         .HasDefaultValue(0);
+
+                    b.Property<string>("Supplier")
+                        .HasMaxLength(200)
+                        .HasColumnType("TEXT");
 
                     b.Property<string>("UserId")
                         .IsRequired()
@@ -899,6 +1138,103 @@ namespace ComplectGroup.Infrastructure.Migrations
                     b.Navigation("Chapter");
                 });
 
+            modelBuilder.Entity("ComplectGroup.Domain.Entities.Planning.Brigade", b =>
+                {
+                    b.HasOne("ComplectGroup.Domain.Entities.Planning.OperationGroup", "OperationGroup")
+                        .WithMany()
+                        .HasForeignKey("OperationGroupId")
+                        .OnDelete(DeleteBehavior.SetNull);
+
+                    b.Navigation("OperationGroup");
+                });
+
+            modelBuilder.Entity("ComplectGroup.Domain.Entities.Planning.BrigadeStockItem", b =>
+                {
+                    b.HasOne("ComplectGroup.Domain.Entities.Planning.BrigadeWarehouse", "BrigadeWarehouse")
+                        .WithMany("StockItems")
+                        .HasForeignKey("BrigadeWarehouseId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+
+                    b.HasOne("ComplectGroup.Domain.Entities.Part", "Part")
+                        .WithMany()
+                        .HasForeignKey("PartId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+
+                    b.Navigation("BrigadeWarehouse");
+
+                    b.Navigation("Part");
+                });
+
+            modelBuilder.Entity("ComplectGroup.Domain.Entities.Planning.BrigadeTransfer", b =>
+                {
+                    b.HasOne("ComplectGroup.Domain.Entities.Planning.BrigadeWarehouse", "FromBrigadeWarehouse")
+                        .WithMany()
+                        .HasForeignKey("FromBrigadeWarehouseId")
+                        .OnDelete(DeleteBehavior.Restrict);
+
+                    b.HasOne("ComplectGroup.Domain.Entities.Planning.OperationProgressEntry", "OperationProgressEntry")
+                        .WithMany()
+                        .HasForeignKey("OperationProgressEntryId")
+                        .OnDelete(DeleteBehavior.SetNull);
+
+                    b.HasOne("ComplectGroup.Domain.Entities.Part", "Part")
+                        .WithMany()
+                        .HasForeignKey("PartId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+
+                    b.HasOne("ComplectGroup.Domain.Entities.Planning.PlannedOperation", "PlannedOperation")
+                        .WithMany()
+                        .HasForeignKey("PlannedOperationId")
+                        .OnDelete(DeleteBehavior.SetNull);
+
+                    b.HasOne("ComplectGroup.Domain.Entities.Planning.ProductionPlan", "ProductionPlan")
+                        .WithMany()
+                        .HasForeignKey("ProductionPlanId")
+                        .OnDelete(DeleteBehavior.SetNull);
+
+                    b.HasOne("ComplectGroup.Domain.Entities.Planning.BrigadeWarehouse", "ToBrigadeWarehouse")
+                        .WithMany()
+                        .HasForeignKey("ToBrigadeWarehouseId")
+                        .OnDelete(DeleteBehavior.Restrict);
+
+                    b.Navigation("FromBrigadeWarehouse");
+
+                    b.Navigation("OperationProgressEntry");
+
+                    b.Navigation("Part");
+
+                    b.Navigation("PlannedOperation");
+
+                    b.Navigation("ProductionPlan");
+
+                    b.Navigation("ToBrigadeWarehouse");
+                });
+
+            modelBuilder.Entity("ComplectGroup.Domain.Entities.Planning.BrigadeWarehouse", b =>
+                {
+                    b.HasOne("ComplectGroup.Domain.Entities.Planning.Brigade", "Brigade")
+                        .WithOne("Warehouse")
+                        .HasForeignKey("ComplectGroup.Domain.Entities.Planning.BrigadeWarehouse", "BrigadeId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+
+                    b.Navigation("Brigade");
+                });
+
+            modelBuilder.Entity("ComplectGroup.Domain.Entities.Planning.OperationProgressAudit", b =>
+                {
+                    b.HasOne("ComplectGroup.Domain.Entities.Planning.PlannedOperation", "PlannedOperation")
+                        .WithMany()
+                        .HasForeignKey("PlannedOperationId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+
+                    b.Navigation("PlannedOperation");
+                });
+
             modelBuilder.Entity("ComplectGroup.Domain.Entities.Planning.OperationProgressEntry", b =>
                 {
                     b.HasOne("ComplectGroup.Domain.Entities.Planning.PlannedOperation", "PlannedOperation")
@@ -976,6 +1312,11 @@ namespace ComplectGroup.Infrastructure.Migrations
 
             modelBuilder.Entity("ComplectGroup.Domain.Entities.Planning.ProductionPlanItem", b =>
                 {
+                    b.HasOne("ComplectGroup.Domain.Entities.Complectation", "Complectation")
+                        .WithMany()
+                        .HasForeignKey("ComplectationId")
+                        .OnDelete(DeleteBehavior.Restrict);
+
                     b.HasOne("ComplectGroup.Domain.Entities.Part", "Part")
                         .WithMany()
                         .HasForeignKey("PartId")
@@ -987,6 +1328,8 @@ namespace ComplectGroup.Infrastructure.Migrations
                         .HasForeignKey("ProductionPlanId")
                         .OnDelete(DeleteBehavior.Cascade)
                         .IsRequired();
+
+                    b.Navigation("Complectation");
 
                     b.Navigation("Part");
 
@@ -1137,6 +1480,13 @@ namespace ComplectGroup.Infrastructure.Migrations
             modelBuilder.Entity("ComplectGroup.Domain.Entities.Planning.Brigade", b =>
                 {
                     b.Navigation("Operations");
+
+                    b.Navigation("Warehouse");
+                });
+
+            modelBuilder.Entity("ComplectGroup.Domain.Entities.Planning.BrigadeWarehouse", b =>
+                {
+                    b.Navigation("StockItems");
                 });
 
             modelBuilder.Entity("ComplectGroup.Domain.Entities.Planning.OperationGroup", b =>

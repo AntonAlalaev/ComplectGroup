@@ -65,6 +65,14 @@ public class ProductionPlanProgressTests : IAsyncLifetime
             new PartOperationRepository(_context),
             new ReceiptTransactionRepository(_context),
             _warehouse.Object,
+            new BrigadeStockService(
+                new BrigadeWarehouseRepository(_context),
+                new BrigadeTransferRepository(_context),
+                _warehouse.Object,
+                new DbTransactionRunner(_context),
+                NullLogger<BrigadeStockService>.Instance),
+            new OperationProgressAuditRepository(_context),
+            new DbTransactionRunner(_context),
             NullLogger<ProductionPlanService>.Instance);
     }
 
@@ -141,9 +149,9 @@ public class ProductionPlanProgressTests : IAsyncLifetime
         await _service.AddProgressAsync(plan.Id, operation.Id, 10, 5m, DateTime.Today, null, "user", default);
 
         var current = await _service.GetByIdAsync(plan.Id, default);
-        var item = current.Items.Single();
+        var operationId = current.Items.Single().PlannedOperations.Single().Id;
 
-        await _service.HandoverToWarehouseAsync(plan.Id, item.Id, 10, "user", default);
+        await _service.HandoverOperationToWarehouseAsync(plan.Id, operationId, 10, "user", default);
 
         _warehouse.Verify(w => w.ReceiveAsync(
             _part.Id,
@@ -152,51 +160,8 @@ public class ProductionPlanProgressTests : IAsyncLifetime
             "user",
             It.IsAny<CancellationToken>(),
             ReceiptSource.FromPlan,
-            plan.Id), Times.Once);
-    }
-
-    [Fact]
-    public async Task Handover_WithoutProducedQuantity_IsAllowed()
-    {
-        var plan = await CreatePlanWithItemAsync(10);
-        await _service.ApproveAsync(plan.Id, default);
-        await _service.StartAsync(plan.Id, default);
-
-        var current = await _service.GetByIdAsync(plan.Id, default);
-        var item = current.Items.Single();
-
-        await _service.HandoverToWarehouseAsync(plan.Id, item.Id, 5, "user", default);
-
-        _warehouse.Verify(w => w.ReceiveAsync(
-            _part.Id,
-            5,
-            It.IsAny<string>(),
-            "user",
-            It.IsAny<CancellationToken>(),
-            ReceiptSource.FromPlan,
-            plan.Id), Times.Once);
-    }
-
-    [Fact]
-    public async Task Handover_MoreThanPlan_IsAllowed()
-    {
-        var plan = await CreatePlanWithItemAsync(10);
-        await _service.ApproveAsync(plan.Id, default);
-        await _service.StartAsync(plan.Id, default);
-
-        var current = await _service.GetByIdAsync(plan.Id, default);
-        var item = current.Items.Single();
-
-        // Сдача сверх плана разрешена (подтверждение выполняется в UI)
-        await _service.HandoverToWarehouseAsync(plan.Id, item.Id, 15, "user", default);
-
-        _warehouse.Verify(w => w.ReceiveAsync(
-            _part.Id,
-            15,
-            It.IsAny<string>(),
-            "user",
-            It.IsAny<CancellationToken>(),
-            ReceiptSource.FromPlan,
-            plan.Id), Times.Once);
+            plan.Id,
+            It.IsAny<string?>(),
+            It.IsAny<DateTime?>()), Times.Once);
     }
 }

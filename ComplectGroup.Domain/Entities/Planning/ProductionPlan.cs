@@ -25,6 +25,11 @@ public class ProductionPlan
     public ProductionPlanStatus Status { get; set; } = ProductionPlanStatus.Draft;
 
     /// <summary>
+    /// Способ формирования плана
+    /// </summary>
+    public ProductionPlanKind Kind { get; set; } = ProductionPlanKind.Manual;
+
+    /// <summary>
     /// Примечания к плану
     /// </summary>
     public string? Notes { get; set; }
@@ -106,16 +111,24 @@ public class ProductionPlan
     }
 
     /// <summary>
-    /// Закрыть план (все операции должны быть завершены)
+    /// Закрыть план. По умолчанию все операции должны быть завершены;
+    /// allowIncomplete — закрыть с остатками (осознанное решение диспетчера,
+    /// остатки затем переносятся перебалансировкой).
     /// </summary>
-    public void Close()
+    public void Close(bool allowIncomplete = false)
     {
-        var allOperations = Items.SelectMany(i => i.PlannedOperations).ToList();
-
-        if (allOperations.Any(o => o.Status != PlannedOperationStatus.Completed
-                                    && o.Status != PlannedOperationStatus.Skipped))
+        if (!allowIncomplete)
         {
-            throw new InvalidOperationException("Нельзя закрыть план: есть незавершённые операции");
+            var allOperations = Items.SelectMany(i => i.PlannedOperations).ToList();
+
+            if (allOperations.Any(o => o.Status != PlannedOperationStatus.Completed
+                                        && o.Status != PlannedOperationStatus.Skipped))
+            {
+                throw new InvalidOperationException(
+                    "Нельзя закрыть план: есть незавершённые операции. " +
+                    "Дождитесь выполнения или закройте с остатками (осознанное решение) — " +
+                    "остатки затем переносятся в новый план через перебалансировку");
+            }
         }
 
         Status = ProductionPlanStatus.Closed;

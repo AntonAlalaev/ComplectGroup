@@ -11,6 +11,13 @@ public interface IPartOperationRepository
 
     Task<List<PartOperation>> GetByPartIdAsync(int partId, CancellationToken cancellationToken);
 
+    /// <summary>
+    /// Получить активные операции по набору деталей (с загрузкой бригады и группы операций).
+    /// </summary>
+    Task<List<PartOperation>> GetActiveByPartIdsAsync(
+        IReadOnlyCollection<int> partIds,
+        CancellationToken cancellationToken);
+
     Task<PartOperation?> GetByIdAsync(int id, CancellationToken cancellationToken);
 
     Task AddAsync(PartOperation operation, CancellationToken cancellationToken);

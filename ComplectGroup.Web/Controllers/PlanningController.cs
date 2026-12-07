@@ -79,9 +79,11 @@ public class PlanningController : Controller
 
     [HttpGet]
     [Authorize(Policy = "CanManageParts")]
-    public IActionResult CreateBrigade()
+    public async Task<IActionResult> CreateBrigade(CancellationToken cancellationToken)
     {
-        return View("BrigadeForm", new BrigadeFormViewModel { IsActive = true });
+        var model = new BrigadeFormViewModel { IsActive = true };
+        await FillBrigadeGroupSelectListAsync(model, cancellationToken);
+        return View("BrigadeForm", model);
     }
 
     [HttpPost]
@@ -90,7 +92,10 @@ public class PlanningController : Controller
     public async Task<IActionResult> CreateBrigade(BrigadeFormViewModel model, CancellationToken cancellationToken)
     {
         if (!ModelState.IsValid)
+        {
+            await FillBrigadeGroupSelectListAsync(model, cancellationToken);
             return View("BrigadeForm", model);
+        }
 
         try
         {
@@ -101,12 +106,14 @@ public class PlanningController : Controller
         catch (Exception ex) when (ex is ArgumentException || ex is InvalidOperationException || ex is KeyNotFoundException)
         {
             ModelState.AddModelError("", ex.Message);
+            await FillBrigadeGroupSelectListAsync(model, cancellationToken);
             return View("BrigadeForm", model);
         }
         catch (Exception ex)
         {
             _logger.LogError(ex, "Ошибка при создании бригады");
             ModelState.AddModelError("", "Ошибка при сохранении бригады");
+            await FillBrigadeGroupSelectListAsync(model, cancellationToken);
             return View("BrigadeForm", model);
         }
     }
@@ -118,13 +125,20 @@ public class PlanningController : Controller
         try
         {
             var dto = await _brigadeService.GetByIdAsync(id, cancellationToken);
-            return View("BrigadeForm", new BrigadeFormViewModel
+            var model = new BrigadeFormViewModel
             {
                 Id = dto.Id,
                 Name = dto.Name,
                 Description = dto.Description,
-                IsActive = dto.IsActive
-            });
+                IsActive = dto.IsActive,
+                Headcount = dto.Headcount,
+                ShiftMinutes = dto.ShiftMinutes,
+                ShiftsPerDay = dto.ShiftsPerDay,
+                WorkingDaysPerWeek = dto.WorkingDaysPerWeek,
+                OperationGroupId = dto.OperationGroupId
+            };
+            await FillBrigadeGroupSelectListAsync(model, cancellationToken);
+            return View("BrigadeForm", model);
         }
         catch (KeyNotFoundException ex)
         {
@@ -145,7 +159,10 @@ public class PlanningController : Controller
     public async Task<IActionResult> EditBrigade(BrigadeFormViewModel model, CancellationToken cancellationToken)
     {
         if (!ModelState.IsValid)
+        {
+            await FillBrigadeGroupSelectListAsync(model, cancellationToken);
             return View("BrigadeForm", model);
+        }
 
         try
         {
@@ -156,12 +173,14 @@ public class PlanningController : Controller
         catch (Exception ex) when (ex is ArgumentException || ex is InvalidOperationException || ex is KeyNotFoundException)
         {
             ModelState.AddModelError("", ex.Message);
+            await FillBrigadeGroupSelectListAsync(model, cancellationToken);
             return View("BrigadeForm", model);
         }
         catch (Exception ex)
         {
             _logger.LogError(ex, "Ошибка при обновлении бригады {Id}", model.Id);
             ModelState.AddModelError("", "Ошибка при сохранении бригады");
+            await FillBrigadeGroupSelectListAsync(model, cancellationToken);
             return View("BrigadeForm", model);
         }
     }
@@ -726,6 +745,22 @@ public class PlanningController : Controller
             .ToList();
     }
 
+    private async Task FillBrigadeGroupSelectListAsync(
+        BrigadeFormViewModel model,
+        CancellationToken cancellationToken)
+    {
+        var groups = await _operationGroupService.GetAllAsync(cancellationToken);
+
+        model.OperationGroups = groups
+            .OrderBy(g => g.Name)
+            .Select(g => new SelectListItem
+            {
+                Value = g.Id.ToString(),
+                Text = g.Name
+            })
+            .ToList();
+    }
+
     private async Task FillOperationGroupSelectListAsync(
         OperationTypeFormViewModel model,
         CancellationToken cancellationToken)
@@ -746,7 +781,12 @@ public class PlanningController : Controller
     {
         Name = model.Name,
         Description = model.Description,
-        IsActive = model.IsActive
+        IsActive = model.IsActive,
+        Headcount = model.Headcount,
+        ShiftMinutes = model.ShiftMinutes,
+        ShiftsPerDay = model.ShiftsPerDay,
+        WorkingDaysPerWeek = model.WorkingDaysPerWeek,
+        OperationGroupId = model.OperationGroupId
     };
 
     private static OperationTypeRequest ToOperationTypeRequest(OperationTypeFormViewModel model) => new()

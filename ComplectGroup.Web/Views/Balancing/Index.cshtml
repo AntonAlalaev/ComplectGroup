@@ -1,0 +1,691 @@
+@{
+    ViewData["Title"] = "Балансировка производства";
+    var today = DateTime.Today;
+    var monday = today.AddDays(-(((int)today.DayOfWeek + 6) % 7));
+    var sunday = monday.AddDays(6);
+}
+
+<div class="container-fluid mt-4">
+    <div class="d-flex justify-content-between align-items-center mb-3">
+        <div>
+            <h1 class="mb-0">📊 Балансировка производства</h1>
+            <div class="text-muted small">Ручное распределение потребности по позициям плана</div>
+        </div>
+        <a asp-controller="ProductionPlans" asp-action="Index" class="btn btn-outline-secondary">К планам</a>
+    </div>
+
+    <div class="card mb-3">
+        <div class="card-body">
+            <div class="row g-3">
+                <div class="col-md-3">
+                    <label class="form-label" for="planPeriodStart">Период плана: начало</label>
+                    <input type="date" id="planPeriodStart" class="form-control" value="@monday.ToString("yyyy-MM-dd")" />
+                </div>
+                <div class="col-md-3">
+                    <label class="form-label" for="planPeriodEnd">Период плана: конец</label>
+                    <input type="date" id="planPeriodEnd" class="form-control" value="@sunday.ToString("yyyy-MM-dd")" />
+                </div>
+                <div class="col-md-3">
+                    <label class="form-label" for="shippingFrom">Отгрузка с</label>
+                    <input type="date" id="shippingFrom" class="form-control" />
+                </div>
+                <div class="col-md-3">
+                    <label class="form-label" for="shippingTo">Отгрузка по</label>
+                    <input type="date" id="shippingTo" class="form-control" />
+                </div>
+            </div>
+
+            <div class="row g-3 mt-1">
+                <div class="col-md-4">
+                    <label class="form-label" for="filterComplectations">Комплектации</label>
+                    <select id="filterComplectations" class="form-select" multiple size="6"></select>
+                    <div class="form-text">Только не полностью отгруженные. Пусто — все.</div>
+                </div>
+                <div class="col-md-3">
+                    <label class="form-label" for="filterChapters">Разделы</label>
+                    <select id="filterChapters" class="form-select" multiple size="6"></select>
+                    <div class="form-text">Пусто — все разделы.</div>
+                </div>
+                <div class="col-md-3">
+                    <label class="form-label" for="filterGroups">Переделы (колонки)</label>
+                    <select id="filterGroups" class="form-select" multiple size="6"></select>
+                    <div class="form-text">Пусто — все переделы.</div>
+                </div>
+                <div class="col-md-2 d-flex flex-column justify-content-end">
+                    <div class="form-check mb-3">
+                        <input class="form-check-input" type="checkbox" id="onlyDeficit" />
+                        <label class="form-check-label" for="onlyDeficit">Только дефицитные позиции</label>
+                    </div>
+                    <button type="button" id="btnApply" class="btn btn-primary mb-2">Применить</button>
+                    <button type="button" id="btnReset" class="btn btn-outline-secondary">Сбросить фильтры</button>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <div class="d-flex flex-wrap gap-2 align-items-center mb-3">
+        <button type="button" id="btnFillDeficit" class="btn btn-outline-warning">Заполнить по дефициту</button>
+        <button type="button" id="btnFillDemand" class="btn btn-outline-info">Заполнить по потребности</button>
+        <button type="button" id="btnClear" class="btn btn-outline-secondary">Очистить</button>
+        <div class="form-check ms-2">
+            <input class="form-check-input" type="checkbox" id="allowOverlap" />
+            <label class="form-check-label" for="allowOverlap">Разрешить пересечение периодов</label>
+        </div>
+        <div class="ms-auto">
+            <button type="button" id="btnSave" class="btn btn-success btn-lg">Создать план</button>
+        </div>
+    </div>
+
+    <div id="summary" class="alert alert-secondary py-2">
+        Загрузка данных…
+    </div>
+
+    <div id="emptyState" class="alert alert-info d-none"></div>
+
+    <div class="table-responsive border rounded balance-wrap" style="max-height: 70vh;">
+        <table class="table table-sm table-bordered align-middle mb-0" id="balanceTable">
+            <thead class="table-light" id="balanceHead"></thead>
+            <tbody id="balanceBody"></tbody>
+            <tfoot id="balanceFoot"></tfoot>
+        </table>
+    </div>
+</div>
+
+<style>
+    /* Прокрутка по обеим осям для таблицы балансировки */
+    .balance-wrap {
+        overflow: auto;
+    }
+
+    /* Прилипающие ячейки: шапка сверху, слева — комплектация и деталь,
+       справа — колонка ввода количества. */
+    #balanceTable .bal-sticky-top,
+    #balanceTable .bal-sticky-left,
+    #balanceTable .bal-sticky-right {
+        position: sticky;
+        background-clip: padding-box;
+    }
+
+    #balanceTable .bal-sticky-top { z-index: 4; }
+    #balanceTable .bal-sticky-left { z-index: 3; }
+    #balanceTable .bal-sticky-top.bal-sticky-left { z-index: 6; }
+
+    /* Непрозрачный фон: под прилипающими ячейками прокручиваются остальные */
+    #balanceTable tbody .bal-sticky-left { background-color: #fff; }
+    #balanceTable thead .bal-sticky-left { background-color: var(--bs-table-bg, #f8f9fa); }
+
+    /* Hover у прилипающих ячеек — как у обычных */
+    #balanceTable.table-hover tbody tr:hover .bal-sticky-left {
+        background-color: var(--bs-table-hover-bg, #f8f9fa);
+    }
+
+    /* Границы прилипающих зон: при border-collapse: collapse
+       рамка ячейки «уезжает» вместе с прокруткой — рисуем тенью */
+    #balanceTable .bal-sticky-left { box-shadow: inset -1px 0 0 #dee2e6; }
+    #balanceTable .bal-sticky-top { box-shadow: inset 0 -1px 0 #dee2e6; }
+    #balanceTable .bal-sticky-top.bal-sticky-left {
+        box-shadow: inset -1px 0 0 #dee2e6, inset 0 -1px 0 #dee2e6;
+    }
+
+    /* Колонки бригад не должны сжиматься в узкие полоски */
+    #balanceTable th { min-width: 76px; }
+</style>
+
+<form id="afForm" class="d-none">@Html.AntiForgeryToken()</form>
+
+@section Scripts {
+<script>
+    (function () {
+        const state = {
+            result: null,
+            quantities: new Map(),
+            storageKey: 'balancing-quantities-v1'
+        };
+
+        class NaturalText {
+            static compare(a, b) {
+                return String(a).localeCompare(String(b), 'ru', { numeric: true, sensitivity: 'base' });
+            }
+        }
+
+        function qKey(complectationId, partId) {
+            return complectationId + ':' + partId;
+        }
+
+        function selectedValues(id) {
+            const el = document.getElementById(id);
+            return Array.from(el.selectedOptions).map(o => Number(o.value));
+        }
+
+        function setSelectedValues(id, values) {
+            const set = new Set(values.map(Number));
+            const el = document.getElementById(id);
+            Array.from(el.options).forEach(o => {
+                o.selected = set.has(Number(o.value));
+            });
+        }
+
+        function fillSelect(id, items, labelFn, preserveSelection) {
+            const el = document.getElementById(id);
+            const selected = preserveSelection
+                ? Array.from(el.selectedOptions).map(o => Number(o.value))
+                : [];
+
+            el.innerHTML = '';
+            items.forEach(item => {
+                const option = document.createElement('option');
+                option.value = String(item.id);
+                option.textContent = labelFn(item);
+                el.appendChild(option);
+            });
+
+            if (selected.length > 0) {
+                setSelectedValues(id, selected);
+            }
+        }
+
+        function formatDate(value) {
+            if (!value) return '';
+            const parts = String(value).split('-');
+            if (parts.length !== 3) return value;
+            return parts[2] + '.' + parts[1] + '.' + parts[0];
+        }
+
+        function fmt(value, digits) {
+            if (value === null || value === undefined || isNaN(value)) return '0';
+            return Number(value).toLocaleString('ru-RU', {
+                minimumFractionDigits: 0,
+                maximumFractionDigits: digits ?? 1
+            });
+        }
+
+        function loadQuantities() {
+            try {
+                const raw = sessionStorage.getItem(state.storageKey);
+                if (!raw) return;
+                const parsed = JSON.parse(raw);
+                Object.keys(parsed).forEach(k => state.quantities.set(k, Number(parsed[k]) || 0));
+            } catch (e) {
+                // ignore
+            }
+        }
+
+        function saveQuantities() {
+            const obj = {};
+            state.quantities.forEach((v, k) => { obj[k] = v; });
+            try {
+                sessionStorage.setItem(state.storageKey, JSON.stringify(obj));
+            } catch (e) {
+                // ignore
+            }
+        }
+
+        function buildFilter() {
+            return {
+                planPeriodStart: document.getElementById('planPeriodStart').value || null,
+                planPeriodEnd: document.getElementById('planPeriodEnd').value || null,
+                shippingFrom: document.getElementById('shippingFrom').value || null,
+                shippingTo: document.getElementById('shippingTo').value || null,
+                complectationIds: selectedValues('filterComplectations'),
+                chapterIds: selectedValues('filterChapters'),
+                operationGroupIds: selectedValues('filterGroups'),
+                onlyDeficit: document.getElementById('onlyDeficit').checked
+            };
+        }
+
+        async function loadData() {
+            const summary = document.getElementById('summary');
+            summary.className = 'alert alert-secondary py-2';
+            summary.textContent = 'Загрузка данных…';
+
+            try {
+                const response = await fetch('/Balancing/Data', {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify(buildFilter())
+                });
+
+                if (!response.ok) {
+                    let message = 'Не удалось загрузить данные';
+                    try {
+                        const err = await response.json();
+                        if (err && err.error) message = err.error;
+                    } catch (e) { }
+                    throw new Error(message);
+                }
+
+                state.result = await response.json();
+                fillSelect('filterComplectations', state.result.complectations, c =>
+                    c.number + ' · ' + formatDate(c.shippingDate) + (c.customer ? ' · ' + c.customer : ''),
+                    true);
+                fillSelect('filterChapters', state.result.chapters, c => c.name, true);
+                fillSelect('filterGroups', state.result.operationGroups, g => g.name, true);
+
+                render();
+            } catch (e) {
+                summary.className = 'alert alert-danger py-2';
+                summary.textContent = e.message || 'Ошибка загрузки данных';
+            }
+        }
+
+        function render() {
+            const result = state.result;
+            if (!result) return;
+
+            const rows = result.rows || [];
+            const groups = result.groups || [];
+            const head = document.getElementById('balanceHead');
+            const body = document.getElementById('balanceBody');
+            const foot = document.getElementById('balanceFoot');
+            const empty = document.getElementById('emptyState');
+
+            if (rows.length === 0) {
+                empty.classList.remove('d-none');
+                empty.textContent = 'Нет позиций по выбранным фильтрам.';
+            } else {
+                empty.classList.add('d-none');
+                empty.textContent = '';
+            }
+
+            const baseColumns = [
+                '№ компл.', 'Дата отгрузки', 'Сб. единица', 'Деталь',
+                'Потребность, шт', 'Дефицит, шт', 'Уже в плане, шт',
+                'Кол-во в план', 'Норма, мин/шт', 'План, мин'
+            ];
+
+            let headHtml = '<tr>';
+            baseColumns.forEach(function (title, index) {
+                const cls = index === 7 ? 'text-center' : '';
+                headHtml += '<th rowspan="2" class="' + cls + ' align-middle">' + title + '</th>';
+            });
+
+            groups.forEach(function (group) {
+                const colspan = Math.max(1, group.columns.length) * 2;
+                headHtml += '<th colspan="' + colspan + '" class="text-center table-secondary">' + escapeHtml(group.operationGroupName) + '</th>';
+            });
+
+            headHtml += '</tr><tr>';
+
+            if (groups.length === 0) {
+                headHtml += '<th class="text-center text-muted" colspan="2">Нет технологических норм</th>';
+            } else {
+                groups.forEach(function (group) {
+                    group.columns.forEach(function (column) {
+                        const title = escapeHtml(column.brigadeName)
+                            + '<div class="small text-muted">' + column.headcount + ' чел., '
+                            + column.shiftMinutes + ' мин × ' + column.shiftsPerDay + ' см.</div>';
+                        headHtml += '<th class="text-center small">' + title + '</th>';
+                        headHtml += '<th class="text-center small">План / фонд</th>';
+                    });
+                });
+            }
+            headHtml += '</tr>';
+
+            // Сводка загрузки под заголовком, обновляется по мере ввода.
+            headHtml += '<tr class="table-warning fw-semibold">';
+            headHtml += '<td colspan="' + (baseColumns.length - 3) + '" class="text-end">Итого по плану</td>';
+            headHtml += '<td class="text-end" id="footQty">0</td>';
+            headHtml += '<td class="text-end" id="footNorm">—</td>';
+            headHtml += '<td class="text-end" id="footPlan">0</td>';
+            if (groups.length === 0) {
+                headHtml += '<td colspan="2" class="text-center text-muted">—</td>';
+            } else {
+                groups.forEach(function (group) {
+                    group.columns.forEach(function (column) {
+                        const normKey = column.operationGroupId + ':' + column.brigadeId;
+                        const fundMinutes = Number(column.fundMinutes || 0);
+                        headHtml += '<td class="text-end small" data-foot-plan="' + normKey + '">0</td>';
+                        headHtml += '<td class="text-end small text-muted" data-foot-fund="' + normKey + '">'
+                            + fmt(fundMinutes, 0) + '</td>';
+                    });
+                });
+            }
+            headHtml += '</tr>';
+            head.innerHTML = headHtml;
+
+            let bodyHtml = '';
+            rows.forEach(function (row, rowIndex) {
+                const key = qKey(row.complectationId, row.partId);
+                const qty = state.quantities.has(key) ? state.quantities.get(key) : 0;
+                const totalNormMinutes = Number(row.totalNormHours || 0) * 60;
+
+                bodyHtml += '<tr data-row="' + rowIndex + '">';
+                bodyHtml += '<td>' + escapeHtml(row.complectationNumber) + '</td>';
+                bodyHtml += '<td>' + formatDate(row.shippingDate) + '</td>';
+                bodyHtml += '<td class="small" title="' + escapeAttr(row.assemblyPath || '') + '">'
+                    + escapeHtml(row.assemblyName || '') + '</td>';
+                bodyHtml += '<td>' + escapeHtml(row.partName)
+                    + (row.chapterName ? '<div class="small text-muted">' + escapeHtml(row.chapterName) + '</div>' : '')
+                    + '</td>';
+                bodyHtml += '<td class="text-end">' + row.remainingQuantity + '</td>';
+                bodyHtml += '<td class="text-end' + (row.rowDeficit > 0 ? ' text-danger fw-semibold' : '') + '"'
+                    + ' title="Всего по детали: ' + row.totalDeficit + ', на складе: ' + row.warehouseQuantity + '">'
+                    + row.rowDeficit + '</td>';
+                bodyHtml += '<td class="text-end' + (row.alreadyPlannedQuantity > 0 ? ' text-warning fw-semibold' : '') + '">'
+                    + row.alreadyPlannedQuantity + '</td>';
+                bodyHtml += '<td><input type="number" min="0" step="1" class="form-control form-control-sm plan-qty" '
+                    + 'data-key="' + key + '" data-row="' + rowIndex + '" value="' + qty + '" style="min-width:90px;" /></td>';
+                bodyHtml += '<td class="text-end" data-total-norm="' + rowIndex + '">'
+                    + fmt(totalNormMinutes, 2) + '</td>';
+                bodyHtml += '<td class="text-end fw-semibold" data-total-plan="' + rowIndex + '">0</td>';
+
+                groups.forEach(function (group) {
+                    group.columns.forEach(function (column) {
+                        const normKey = column.operationGroupId + ':' + column.brigadeId;
+                        const normHours = Number((row.normHoursByColumn || {})[normKey] || 0);
+                        const normMinutes = normHours * 60;
+                        bodyHtml += '<td class="text-end small">'
+                            + fmt(normMinutes, 2) + '</td>';
+                        bodyHtml += '<td class="text-end small" data-plan-key="' + normKey + '" data-row="' + rowIndex + '">0</td>';
+                    });
+                });
+                bodyHtml += '</tr>';
+            });
+            body.innerHTML = bodyHtml;
+
+            applySticky();
+
+            body.querySelectorAll('.plan-qty').forEach(function (input) {
+                input.addEventListener('input', function () {
+                    const key = input.getAttribute('data-key');
+                    const value = Math.max(0, Math.floor(Number(input.value) || 0));
+                    state.quantities.set(key, value);
+                    saveQuantities();
+                    recalcTotals();
+                });
+            });
+
+            // Итоги выводятся сводной строкой под заголовком таблицы.
+            foot.innerHTML = '';
+
+            recalcTotals();
+        }
+
+        // Заморозка колонок и шапки: слева — «№ компл./дата/сб. единица/деталь»,
+        // сверху — обе строки шапки и строка итогов.
+        // Смещения считаются через getBoundingClientRect (относительно таблицы),
+        // т.к. offsetTop ячеек в браузерах считается не от таблицы.
+        function cellOffset(cell, tableRect) {
+            const rect = cell.getBoundingClientRect();
+            return {
+                top: Math.round(rect.top - tableRect.top),
+                left: Math.round(rect.left - tableRect.left)
+            };
+        }
+
+        function applySticky() {
+            const table = document.getElementById('balanceTable');
+            const firstRow = table.tBodies.length > 0 ? table.tBodies[0].rows[0] : null;
+            if (!firstRow || firstRow.cells.length < 10) return;
+
+            const tableRect = table.getBoundingClientRect();
+            const leftEnd = cellOffset(firstRow.cells[4], tableRect).left;   // конец заморозки слева
+
+            Array.from(table.tHead.rows).forEach(function (tr) {
+                Array.from(tr.cells).forEach(function (cell) {
+                    cell.classList.remove('bal-sticky-left');
+                    cell.style.left = '';
+
+                    const off = cellOffset(cell, tableRect);
+                    cell.classList.add('bal-sticky-top');
+                    cell.style.top = off.top + 'px';
+
+                    if (off.left < leftEnd) {
+                        cell.style.left = off.left + 'px';
+                        cell.classList.add('bal-sticky-left');
+                    }
+                });
+            });
+
+            Array.from(table.tBodies[0].rows).forEach(function (tr) {
+                Array.from(tr.cells).forEach(function (cell, index) {
+                    cell.classList.remove('bal-sticky-left');
+                    cell.style.left = '';
+
+                    if (index < 4) {
+                        const off = cellOffset(cell, tableRect);
+                        cell.style.left = off.left + 'px';
+                        cell.classList.add('bal-sticky-left');
+                    }
+                });
+            });
+        }
+
+        // При любом изменении раскладки (размер окна, ширину контейнера,
+        // перенос текста в шапке) смещения прилипания нужно пересчитать.
+        let stickyTimer = null;
+        function scheduleApplySticky() {
+            clearTimeout(stickyTimer);
+            stickyTimer = setTimeout(function () {
+                if (state.result) applySticky();
+            }, 120);
+        }
+        window.addEventListener('resize', scheduleApplySticky);
+        if (window.ResizeObserver) {
+            const stickyObserver = new ResizeObserver(scheduleApplySticky);
+            stickyObserver.observe(document.querySelector('.balance-wrap'));
+            stickyObserver.observe(document.getElementById('balanceTable'));
+        }
+
+        function recalcTotals() {
+            const result = state.result;
+            if (!result) return;
+
+            const groups = result.groups || [];
+            let totalQty = 0;
+            let totalPlanMinutes = 0;
+            let totalUnitNormMinutes = 0;
+            const planByKey = {};
+            const fundByKey = {};
+
+            groups.forEach(function (group) {
+                group.columns.forEach(function (column) {
+                    planByKey[column.operationGroupId + ':' + column.brigadeId] = 0;
+                    fundByKey[column.operationGroupId + ':' + column.brigadeId] = column.fundMinutes || 0;
+                });
+            });
+
+            result.rows.forEach(function (row, rowIndex) {
+                const key = qKey(row.complectationId, row.partId);
+                const qty = state.quantities.has(key) ? state.quantities.get(key) : 0;
+                const totalNormMinutesRow = Number(row.totalNormHours || 0) * 60;
+
+                totalQty += qty;
+                totalUnitNormMinutes += totalNormMinutesRow;
+                totalPlanMinutes += qty * totalNormMinutesRow;
+
+                const totalPlanCell = document.querySelector('[data-total-plan="' + rowIndex + '"]');
+                if (totalPlanCell) totalPlanCell.textContent = fmt(qty * totalNormMinutesRow, 1);
+
+                groups.forEach(function (group) {
+                    group.columns.forEach(function (column) {
+                        const normKey = column.operationGroupId + ':' + column.brigadeId;
+                        const normMinutes = Number((row.normHoursByColumn || {})[normKey] || 0) * 60;
+                        const planMinutes = qty * normMinutes;
+                        planByKey[normKey] += planMinutes;
+
+                        const cell = document.querySelector('[data-plan-key="' + normKey + '"][data-row="' + rowIndex + '"]');
+                        if (cell) cell.textContent = planMinutes > 0 ? fmt(planMinutes, 1) : '0';
+                    });
+                });
+            });
+
+            const footQty = document.getElementById('footQty');
+            const footNorm = document.getElementById('footNorm');
+            const footPlan = document.getElementById('footPlan');
+            if (footQty) footQty.textContent = totalQty;
+            if (footNorm) {
+                footNorm.textContent = fmt(totalUnitNormMinutes, 1);
+                footNorm.title = 'Сумма норм на 1 шт по отображаемым строкам';
+            }
+            if (footPlan) footPlan.textContent = fmt(totalPlanMinutes, 1);
+
+            Object.keys(planByKey).forEach(function (normKey) {
+                const cell = document.querySelector('[data-foot-plan="' + normKey + '"]');
+                if (!cell) return;
+
+                const plan = planByKey[normKey];
+                const fund = fundByKey[normKey];
+                cell.textContent = fmt(plan, 1);
+
+                cell.classList.remove('text-danger', 'text-success');
+                if (fund > 0 && plan > fund) {
+                    cell.classList.add('text-danger');
+                    cell.title = 'Перегрузка: фонд ' + fmt(fund, 0) + ' мин';
+                } else if (fund > 0) {
+                    cell.classList.add('text-success');
+                    cell.title = 'Фонд ' + fmt(fund, 0) + ' мин';
+                }
+            });
+
+            const totalFund = result.totalFundMinutes || 0;
+            const loadPercent = totalFund > 0 ? (totalPlanMinutes / totalFund) * 100 : 0;
+            const summary = document.getElementById('summary');
+            const rowsCount = result.rows.length;
+
+            summary.className = 'alert py-2 ' + (loadPercent > 100
+                ? 'alert-danger'
+                : (loadPercent > 85 ? 'alert-warning' : 'alert-secondary'));
+            summary.innerHTML =
+                'Строк: <strong>' + rowsCount + '</strong> · ' +
+                'План, шт: <strong>' + totalQty + '</strong> · ' +
+                'Выработка: <strong>' + fmt(totalPlanMinutes, 0) + ' мин</strong> · ' +
+                'Фонд: <strong>' + fmt(totalFund, 0) + ' мин</strong> · ' +
+                'Загрузка: <strong>' + fmt(loadPercent, 1) + '%</strong>' +
+                (result.hasOverlappingPlan ? ' · <span class="text-danger">период пересекается с активным планом</span>' : '');
+        }
+
+        function setAllQuantities(mode) {
+            const result = state.result;
+            if (!result) return;
+
+            result.rows.forEach(function (row) {
+                const key = qKey(row.complectationId, row.partId);
+                let value = 0;
+                if (mode === 'deficit') value = Math.max(0, row.rowDeficit);
+                else if (mode === 'demand') value = Math.max(0, row.remainingQuantity - (row.alreadyPlannedQuantity || 0));
+
+                state.quantities.set(key, value);
+            });
+
+            saveQuantities();
+            render();
+        }
+
+        async function createPlan() {
+            const result = state.result;
+            if (!result) return;
+
+            const rows = [];
+            result.rows.forEach(function (row) {
+                const key = qKey(row.complectationId, row.partId);
+                const qty = state.quantities.has(key) ? state.quantities.get(key) : 0;
+                if (qty > 0) {
+                    rows.push({
+                        complectationId: row.complectationId,
+                        partId: row.partId,
+                        quantity: qty,
+                        sourcePositionId: (row.sourcePositionIds && row.sourcePositionIds.length === 1)
+                            ? row.sourcePositionIds[0]
+                            : null,
+                        shipmentDate: row.shippingDate
+                    });
+                }
+            });
+
+            if (rows.length === 0) {
+                alert('Укажите количество в план хотя бы по одной строке.');
+                return;
+            }
+
+            const payload = {
+                planPeriodStart: document.getElementById('planPeriodStart').value || null,
+                planPeriodEnd: document.getElementById('planPeriodEnd').value || null,
+                notes: null,
+                allowOverlap: document.getElementById('allowOverlap').checked,
+                rows: rows
+            };
+
+            await sendSave(payload);
+        }
+
+        async function sendSave(payload) {
+            const token = document.querySelector('#afForm input[name="__RequestVerificationToken"]').value;
+
+            const response = await fetch('/Balancing/Save', {
+                method: 'POST',
+                headers: {
+                    'Content-Type': 'application/json',
+                    'RequestVerificationToken': token
+                },
+                body: JSON.stringify(payload)
+            });
+
+            if (response.ok) {
+                const data = await response.json();
+                if (data && data.planId) {
+                    state.quantities.clear();
+                    saveQuantities();
+                    window.location.href = '/ProductionPlans/Details/' + data.planId;
+                    return;
+                }
+            }
+
+            let error = 'Не удалось создать план';
+            let canOverride = false;
+            try {
+                const data = await response.json();
+                if (data && data.error) error = data.error;
+                if (data && data.canOverride) canOverride = true;
+            } catch (e) { }
+
+            if (canOverride && !payload.allowOverlap) {
+                if (confirm(error + '\n\nСоздать план с пересечением периодов?')) {
+                    payload.allowOverlap = true;
+                    await sendSave(payload);
+                    return;
+                }
+            } else {
+                alert(error);
+            }
+        }
+
+        function escapeHtml(value) {
+            return String(value || '')
+                .replace(/&/g, '&amp;')
+                .replace(/</g, '&lt;')
+                .replace(/>/g, '&gt;')
+                .replace(/"/g, '&quot;')
+                .replace(/'/g, '&#39;');
+        }
+
+        function escapeAttr(value) {
+            return escapeHtml(value);
+        }
+
+        function resetFilters() {
+            document.getElementById('shippingFrom').value = '';
+            document.getElementById('shippingTo').value = '';
+            document.getElementById('onlyDeficit').checked = false;
+            setSelectedValues('filterComplectations', []);
+            setSelectedValues('filterChapters', []);
+            setSelectedValues('filterGroups', []);
+            loadData();
+        }
+
+        document.getElementById('btnApply').addEventListener('click', loadData);
+        document.getElementById('btnReset').addEventListener('click', resetFilters);
+        document.getElementById('btnFillDeficit').addEventListener('click', function () { setAllQuantities('deficit'); });
+        document.getElementById('btnFillDemand').addEventListener('click', function () { setAllQuantities('demand'); });
+        document.getElementById('btnClear').addEventListener('click', function () {
+            state.quantities.clear();
+            saveQuantities();
+            render();
+        });
+        document.getElementById('btnSave').addEventListener('click', createPlan);
+
+        loadQuantities();
+        loadData();
+    })();
+</script>
+}
