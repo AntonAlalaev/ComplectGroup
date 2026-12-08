@@ -55,12 +55,28 @@
 
     <div id="emptyState" class="alert alert-success d-none"></div>
 
-    <div class="table-responsive border rounded balance-wrap" style="max-height: 68vh;">
+    <div class="d-flex flex-wrap justify-content-between align-items-center gap-2 mb-2">
+        <div class="text-muted small" id="normsPageInfo"></div>
+        <div class="d-flex align-items-center gap-2">
+            <label class="form-label small mb-0 text-muted" for="normsPageSize">Строк на странице</label>
+            <select id="normsPageSize" class="form-select form-select-sm" style="width: auto;">
+                <option value="25">25</option>
+                <option value="50" selected>50</option>
+                <option value="100">100</option>
+                <option value="200">200</option>
+                <option value="500">500</option>
+            </select>
+        </div>
+    </div>
+
+    <div class="table-responsive border rounded balance-wrap" style="max-height: 65vh;">
         <table class="table table-sm table-bordered align-middle mb-0" id="normsTable">
             <thead class="table-light" id="normsHead"></thead>
             <tbody id="normsBody"></tbody>
         </table>
     </div>
+
+    <nav id="normsPager" class="mt-2"></nav>
 </div>
 
 <!-- Подчинённая форма: редактор маршрута детали -->
@@ -116,7 +132,12 @@
 @section Scripts {
 <script>
     (function () {
-        const state = { result: null, filtered: [] };
+        const state = {
+            result: null,
+            filtered: [],
+            page: 1,
+            pageSize: 50
+        };
 
         function selectedValues(id) {
             const el = document.getElementById(id);
@@ -213,26 +234,35 @@
                 ? rows.filter(r => !r.norms || r.norms.length === 0)
                 : rows.slice();
 
+            state.page = 1; // фильтры изменились — на первую страницу
             render();
         }
 
         function render() {
-            const rows = state.filtered;
+            const allRows = state.filtered;
+
+            // Пагинация: рендерим только текущую страницу.
+            const totalPages = Math.max(1, Math.ceil(allRows.length / state.pageSize));
+            if (state.page > totalPages) state.page = totalPages;
+            if (state.page < 1) state.page = 1;
+            const pageStart = (state.page - 1) * state.pageSize;
+            const rows = allRows.slice(pageStart, pageStart + state.pageSize);
+
             const head = document.getElementById('normsHead');
             const body = document.getElementById('normsBody');
             const empty = document.getElementById('emptyState');
             const summary = document.getElementById('summary');
 
-            const withNorms = rows.filter(r => r.norms && r.norms.length > 0);
-            const withoutNorms = rows.length - withNorms.length;
+            const withNorms = allRows.filter(r => r.norms && r.norms.length > 0);
+            const withoutNorms = allRows.length - withNorms.length;
 
             summary.className = 'alert alert-secondary py-2';
-            summary.innerHTML = 'Строк: <strong>' + rows.length + '</strong>' +
+            summary.innerHTML = 'Строк: <strong>' + allRows.length + '</strong>' +
                 ' · с нормами: <strong class="text-success">' + withNorms.length + '</strong>' +
                 ' · <span class="' + (withoutNorms > 0 ? 'text-danger fw-semibold' : '') + '">без норм: ' +
                 withoutNorms + '</span>';
 
-            if (rows.length === 0) {
+            if (allRows.length === 0) {
                 empty.classList.remove('d-none');
                 empty.textContent = 'Ничего не найдено — все потребности покрыты или фильтры слишком строгие.';
             } else {
@@ -285,7 +315,68 @@
             body.innerHTML = bodyHtml;
 
             applySticky();
+            renderPager(totalPages);
         }
+
+        // Пагинация: кнопки страниц + размер страницы.
+        function renderPager(totalPages) {
+            const info = document.getElementById('normsPageInfo');
+            const pager = document.getElementById('normsPager');
+
+            if (info) {
+                info.textContent = state.filtered.length === 0
+                    ? 'Строк: 0'
+                    : 'Строк: ' + state.filtered.length + ' · Страница ' + state.page + ' из ' + totalPages;
+            }
+
+            if (!pager) return;
+
+            if (totalPages <= 1) {
+                pager.innerHTML = '';
+                return;
+            }
+
+            let html = '<ul class="pagination pagination-sm justify-content-center mb-0">';
+            html += '<li class="page-item ' + (state.page === 1 ? 'disabled' : '') + '">' +
+                '<button class="page-link" data-page="' + (state.page - 1) + '">← Назад</button></li>';
+
+            const start = Math.max(1, state.page - 2);
+            const end = Math.min(totalPages, state.page + 2);
+
+            if (start > 1) {
+                html += '<li class="page-item"><button class="page-link" data-page="1">1</button></li>';
+                if (start > 2) html += '<li class="page-item disabled"><span class="page-link">…</span></li>';
+            }
+
+            for (let p = start; p <= end; p++) {
+                html += '<li class="page-item ' + (p === state.page ? 'active' : '') + '">' +
+                    '<button class="page-link" data-page="' + p + '">' + p + '</button></li>';
+            }
+
+            if (end < totalPages) {
+                if (end < totalPages - 1) html += '<li class="page-item disabled"><span class="page-link">…</span></li>';
+                html += '<li class="page-item"><button class="page-link" data-page="' + totalPages + '">' + totalPages + '</button></li>';
+            }
+
+            html += '<li class="page-item ' + (state.page === totalPages ? 'disabled' : '') + '">' +
+                '<button class="page-link" data-page="' + (state.page + 1) + '">Далее →</button></li>';
+            html += '</ul>';
+
+            pager.innerHTML = html;
+        }
+
+        document.getElementById('normsPager').addEventListener('click', function (e) {
+            const button = e.target.closest('button[data-page]');
+            if (!button) return;
+            state.page = Number(button.getAttribute('data-page'));
+            render();
+        });
+
+        document.getElementById('normsPageSize').addEventListener('change', function () {
+            state.pageSize = Number(this.value) || 50;
+            state.page = 1;
+            if (state.result) render();
+        });
 
         function escapeHtml(text) {
             const div = document.createElement('div');
