@@ -219,6 +219,20 @@ public class BalancingService : IBalancingService
         var brigades = await GetBrigadesAsync(cancellationToken);
         var brigadeById = brigades.ToDictionary(b => b.Id);
 
+        // Номер передела (группы операций) для сортировки:
+        // без группы или без номера — в начале (по Id бригады), затем по номеру.
+        var groupSortOrders = (await _operationGroupRepository.GetAllAsync(cancellationToken))
+            .ToDictionary(g => g.Id, g => g.SortOrder);
+
+        int? BrigadeSortOrder(Brigade brigade)
+        {
+            if (brigade.OperationGroupId.HasValue &&
+                groupSortOrders.TryGetValue(brigade.OperationGroupId.Value, out var sortOrder))
+                return sortOrder;
+
+            return null;
+        }
+
         var workingDays = CountWorkingDays(periodStart, periodEnd, 5);
 
         var groups = new List<BalanceGroupDto>();
@@ -227,6 +241,7 @@ public class BalancingService : IBalancingService
         {
             // Режим «по переделам»: колонка на каждую бригаду справочника,
             // в том числе без операций в выбранных строках — все переделы видны сразу.
+            // Порядок: бригады без номера передела — в начале (по Id), затем по номеру.
             var groupDto = new BalanceGroupDto
             {
                 OperationGroupId = BalancingByBrigadeGroupId,
@@ -234,7 +249,9 @@ public class BalancingService : IBalancingService
             };
 
             foreach (var brigade in brigades
-                         .OrderBy(b => b.Name, StringComparer.CurrentCulture))
+                         .OrderBy(b => BrigadeSortOrder(b).HasValue ? 1 : 0)
+                         .ThenBy(b => BrigadeSortOrder(b) ?? 0)
+                         .ThenBy(b => b.Id))
             {
                 var columnDto = new BalanceColumnDto
                 {
@@ -266,7 +283,9 @@ public class BalancingService : IBalancingService
         {
             foreach (var group in columnKeys
                          .GroupBy(kv => kv.Key.GroupId)
-                         .OrderBy(g => g.First().Value.GroupName, StringComparer.CurrentCulture))
+                         .OrderBy(g => groupSortOrders.TryGetValue(g.Key, out var so) && so.HasValue ? 1 : 0)
+                         .ThenBy(g => groupSortOrders.TryGetValue(g.Key, out var so2) ? so2 ?? 0 : 0)
+                         .ThenBy(g => g.Key))
             {
                 var groupDto = new BalanceGroupDto
                 {

@@ -44,7 +44,8 @@ public class OperationGroupService : IOperationGroupService
         var group = new OperationGroup
         {
             Name = name,
-            Description = NormalizeDescription(request.Description)
+            Description = NormalizeDescription(request.Description),
+            SortOrder = request.SortOrder
         };
 
         await _repository.AddAsync(group, cancellationToken);
@@ -66,6 +67,7 @@ public class OperationGroupService : IOperationGroupService
 
         group.Name = name;
         group.Description = NormalizeDescription(request.Description);
+        group.SortOrder = request.SortOrder;
 
         await _repository.UpdateAsync(group, cancellationToken);
         _logger.LogInformation("Обновлена группа операций с ID {Id}: {Name}", id, group.Name);
@@ -92,6 +94,9 @@ public class OperationGroupService : IOperationGroupService
 
         if (request.Description?.Trim().Length > 1000)
             throw new ArgumentException("Описание группы операций не должно превышать 1000 символов");
+
+        if (request.SortOrder.HasValue && (request.SortOrder.Value < 0 || request.SortOrder.Value > 9999))
+            throw new ArgumentException("Номер группы должен быть от 0 до 9999");
     }
 
     private static string? NormalizeDescription(string? description)
@@ -107,6 +112,7 @@ public class OperationGroupService : IOperationGroupService
             Id = group.Id,
             Name = group.Name,
             Description = group.Description,
+            SortOrder = group.SortOrder,
             OperationTypesCount = group.OperationTypes?.Count ?? 0
         };
     }

@@ -29,6 +29,7 @@
                 <thead class="table-dark">
                     <tr>
                         <th>ID</th>
+                        <th>Номер</th>
                         <th>Название</th>
                         <th>Описание</th>
                         <th>Типов операций</th>
@@ -40,6 +41,16 @@
                     {
                         <tr>
                             <td>@group.Id</td>
+                            <td>
+                                @if (group.SortOrder.HasValue)
+                                {
+                                    <span class="badge bg-primary">@group.SortOrder</span>
+                                }
+                                else
+                                {
+                                    <span class="text-muted" title="Без номера — группа в начале, сортировка по ID">—</span>
+                                }
+                            </td>
                             <td>@group.Name</td>
                             <td>@(string.IsNullOrWhiteSpace(group.Description) ? "—" : group.Description)</td>
                             <td>@group.OperationTypesCount</td>

@@ -12,6 +12,11 @@ public class OperationGroupDto
     public string? Description { get; set; }
 
     /// <summary>
+    /// Номер группы (передела) для сортировки колонок в балансировке.
+    /// </summary>
+    public int? SortOrder { get; set; }
+
+    /// <summary>
     /// Количество типов операций в группе
     /// </summary>
     public int OperationTypesCount { get; set; }

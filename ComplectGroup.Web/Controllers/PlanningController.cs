@@ -403,7 +403,16 @@ public class PlanningController : Controller
     {
         try
         {
-            return View(await _operationGroupService.GetAllAsync(cancellationToken));
+            var groups = await _operationGroupService.GetAllAsync(cancellationToken);
+
+            // Без номера — в начале (по Id), затем по номеру, внутри номера — по Id.
+            groups = groups
+                .OrderBy(g => g.SortOrder.HasValue ? 1 : 0)
+                .ThenBy(g => g.SortOrder ?? 0)
+                .ThenBy(g => g.Id)
+                .ToList();
+
+            return View(groups);
         }
         catch (Exception ex)
         {
@@ -458,7 +467,8 @@ public class PlanningController : Controller
             {
                 Id = dto.Id,
                 Name = dto.Name,
-                Description = dto.Description
+                Description = dto.Description,
+                SortOrder = dto.SortOrder
             });
         }
         catch (KeyNotFoundException ex)
@@ -853,7 +863,8 @@ public class PlanningController : Controller
     private static OperationGroupRequest ToOperationGroupRequest(OperationGroupFormViewModel model) => new()
     {
         Name = model.Name,
-        Description = model.Description
+        Description = model.Description,
+        SortOrder = model.SortOrder
     };
 
     private static PartOperationRequest ToPartOperationRequest(PartOperationFormViewModel model) => new()
