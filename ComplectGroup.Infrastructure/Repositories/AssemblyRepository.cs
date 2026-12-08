@@ -54,7 +54,9 @@ public class AssemblyRepository : IAssemblyRepository
             .Where(a => a.Id == assembly.Id)
             .ExecuteUpdateAsync(setters => setters
                 .SetProperty(a => a.Name, assembly.Name)
-                .SetProperty(a => a.Description, assembly.Description),
+                .SetProperty(a => a.Description, assembly.Description)
+                .SetProperty(a => a.DrawingCode, assembly.DrawingCode)
+                .SetProperty(a => a.IsPurchased, assembly.IsPurchased),
                 cancellationToken);
     }
 

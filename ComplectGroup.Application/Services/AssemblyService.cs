@@ -74,6 +74,7 @@ public class AssemblyService : IAssemblyService
         {
             Name = name,
             Description = NormalizeDescription(request.Description),
+            DrawingCode = NormalizeDescription(request.DrawingCode),
             IsPurchased = request.IsPurchased
         };
 
@@ -96,6 +97,7 @@ public class AssemblyService : IAssemblyService
 
         assembly.Name = name;
         assembly.Description = NormalizeDescription(request.Description);
+        assembly.DrawingCode = NormalizeDescription(request.DrawingCode);
         assembly.IsPurchased = request.IsPurchased;
 
         await _repository.UpdateAsync(assembly, cancellationToken);

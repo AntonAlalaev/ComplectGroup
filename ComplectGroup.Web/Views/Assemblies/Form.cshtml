@@ -25,6 +25,13 @@
                     <span asp-validation-for="Description" class="text-danger"></span>
                 </div>
 
+                <div class="form-group mb-3">
+                    <label asp-for="DrawingCode" class="form-label">Шифр чертежа</label>
+                    <input asp-for="DrawingCode" class="form-control"
+                           placeholder="Например: СБ-2024-015" />
+                    <span asp-validation-for="DrawingCode" class="text-danger"></span>
+                </div>
+
                 <div class="form-check mb-3">
                     <input asp-for="IsPurchased" class="form-check-input" />
                     <label asp-for="IsPurchased" class="form-check-label">

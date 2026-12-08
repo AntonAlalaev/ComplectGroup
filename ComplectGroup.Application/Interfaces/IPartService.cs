@@ -33,6 +33,11 @@ public interface IPartService
     Task<PartDto> CreateAsync(string name, int chapterId, bool isPurchased, CancellationToken cancellationToken);
 
     /// <summary>
+    /// Создать новую деталь с признаком ПКИ и шифром чертежа
+    /// </summary>
+    Task<PartDto> CreateAsync(string name, int chapterId, bool isPurchased, string? drawingCode, CancellationToken cancellationToken);
+
+    /// <summary>
     /// Обновить деталь
     /// </summary>
     Task<PartDto> UpdateAsync(int id, string name, int chapterId, CancellationToken cancellationToken);
@@ -41,6 +46,11 @@ public interface IPartService
     /// Обновить деталь вместе с признаком ПКИ
     /// </summary>
     Task<PartDto> UpdateAsync(int id, string name, int chapterId, bool isPurchased, CancellationToken cancellationToken);
+
+    /// <summary>
+    /// Обновить деталь вместе с признаком ПКИ и шифром чертежа
+    /// </summary>
+    Task<PartDto> UpdateAsync(int id, string name, int chapterId, bool isPurchased, string? drawingCode, CancellationToken cancellationToken);
 
     /// <summary>
     /// Удалить деталь

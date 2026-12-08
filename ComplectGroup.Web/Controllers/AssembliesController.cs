@@ -105,6 +105,7 @@ public class AssembliesController : Controller
                 Id = assembly.Id,
                 Name = assembly.Name,
                 Description = assembly.Description,
+                DrawingCode = assembly.DrawingCode,
                 IsPurchased = assembly.IsPurchased
             });
         }
@@ -301,6 +302,7 @@ public class AssembliesController : Controller
     {
         Name = model.Name,
         Description = model.Description,
+        DrawingCode = model.DrawingCode,
         IsPurchased = model.IsPurchased
     };
 }

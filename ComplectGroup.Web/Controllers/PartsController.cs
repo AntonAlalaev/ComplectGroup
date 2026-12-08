@@ -158,7 +158,7 @@ public class PartsController : Controller
 
     [HttpPost]
     [Authorize(Policy = "CanManageParts")]
-    public async Task<IActionResult> Create(string name, int chapterId, bool isPurchased, CancellationToken cancellationToken)
+    public async Task<IActionResult> Create(string name, int chapterId, bool isPurchased, string? drawingCode, CancellationToken cancellationToken)
     {
         if (string.IsNullOrWhiteSpace(name) || chapterId <= 0)
         {
@@ -168,7 +168,7 @@ public class PartsController : Controller
 
         try
         {
-            await _partService.CreateAsync(name, chapterId, isPurchased, cancellationToken);
+            await _partService.CreateAsync(name, chapterId, isPurchased, drawingCode, cancellationToken);
             TempData["Success"] = "Деталь успешно создана";
             return RedirectToAction(nameof(Index));
         }
@@ -203,7 +203,8 @@ public class PartsController : Controller
                 Id = part.Id,
                 Name = part.Name,
                 ChapterId = part.Chapter.Id,
-                IsPurchased = part.IsPurchased
+                IsPurchased = part.IsPurchased,
+                DrawingCode = part.DrawingCode
             };
             ViewBag.Chapters = await _chapterService.GetAllAsync(cancellationToken);
             return View("Edit", model);
@@ -230,7 +231,7 @@ public class PartsController : Controller
         try
         {
             await _partService.UpdateAsync(
-                model.Id, model.Name.Trim(), model.ChapterId, model.IsPurchased, cancellationToken);
+                model.Id, model.Name.Trim(), model.ChapterId, model.IsPurchased, model.DrawingCode, cancellationToken);
             TempData["Success"] = "Деталь успешно обновлена";
             return RedirectToAction(nameof(Index));
         }

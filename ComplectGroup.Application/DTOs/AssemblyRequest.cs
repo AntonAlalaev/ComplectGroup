@@ -15,6 +15,12 @@ public class AssemblyRequest
     public string? Description { get; set; }
 
     /// <summary>
+    /// Шифр чертежа сборки
+    /// </summary>
+    [StringLength(100, ErrorMessage = "Шифр чертежа не должен превышать 100 символов")]
+    public string? DrawingCode { get; set; }
+
+    /// <summary>
     /// Покупное изделие (ПКИ): сборка покупается целиком, не производится
     /// </summary>
     public bool IsPurchased { get; set; }
