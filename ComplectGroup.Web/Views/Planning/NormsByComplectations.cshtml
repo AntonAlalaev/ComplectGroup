@@ -36,6 +36,10 @@
                         <input class="form-check-input" type="checkbox" id="onlyWithoutNorms" />
                         <label class="form-check-label" for="onlyWithoutNorms">Только детали без норм</label>
                     </div>
+                    <div class="form-check mb-2" title="Исключить покупные изделия (ПКИ): детали с флагом ПКИ и детали внутри сборок-ПКИ">
+                        <input class="form-check-input" type="checkbox" id="hidePurchased" />
+                        <label class="form-check-label" for="hidePurchased">Скрыть ПКИ (покупные)</label>
+                    </div>
                     <div class="form-check mb-3">
                         <input class="form-check-input" type="checkbox" id="onlyDeficit" />
                         <label class="form-check-label" for="onlyDeficit">Только дефицитные позиции</label>
@@ -188,7 +192,8 @@
                 chapterIds: selectedValues('filterChapters'),
                 operationGroupIds: [],
                 byBrigade: false,
-                onlyDeficit: document.getElementById('onlyDeficit').checked
+                onlyDeficit: document.getElementById('onlyDeficit').checked,
+                hidePurchased: document.getElementById('hidePurchased').checked
             };
         }
 
@@ -477,10 +482,12 @@
         document.getElementById('btnApply').addEventListener('click', loadData);
         document.getElementById('btnReset').addEventListener('click', function () {
             document.getElementById('onlyWithoutNorms').checked = false;
+            document.getElementById('hidePurchased').checked = false;
             document.getElementById('onlyDeficit').checked = false;
             loadData();
         });
         document.getElementById('onlyWithoutNorms').addEventListener('change', applyFilters);
+        document.getElementById('hidePurchased').addEventListener('change', loadData);
         document.getElementById('onlyDeficit').addEventListener('change', loadData);
 
         loadData();

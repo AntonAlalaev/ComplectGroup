@@ -104,7 +104,8 @@ public class AssembliesController : Controller
             {
                 Id = assembly.Id,
                 Name = assembly.Name,
-                Description = assembly.Description
+                Description = assembly.Description,
+                IsPurchased = assembly.IsPurchased
             });
         }
         catch (KeyNotFoundException ex)
@@ -299,6 +300,7 @@ public class AssembliesController : Controller
     private static AssemblyRequest ToRequest(AssemblyFormViewModel model) => new()
     {
         Name = model.Name,
-        Description = model.Description
+        Description = model.Description,
+        IsPurchased = model.IsPurchased
     };
 }

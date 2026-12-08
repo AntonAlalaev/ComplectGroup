@@ -42,6 +42,8 @@ public class AssemblyService : IAssemblyService
             Id = assembly.Id,
             Name = assembly.Name,
             Description = assembly.Description,
+            DrawingCode = assembly.DrawingCode,
+            IsPurchased = assembly.IsPurchased,
             Components = assembly.Components
                 .OrderBy(c => c.PartId.HasValue ? 0 : 1)
                 .ThenBy(c => c.Part?.Name ?? c.ComponentAssembly?.Name)
@@ -71,7 +73,8 @@ public class AssemblyService : IAssemblyService
         var assembly = new Assembly
         {
             Name = name,
-            Description = NormalizeDescription(request.Description)
+            Description = NormalizeDescription(request.Description),
+            IsPurchased = request.IsPurchased
         };
 
         await _repository.AddAsync(assembly, cancellationToken);
@@ -93,6 +96,7 @@ public class AssemblyService : IAssemblyService
 
         assembly.Name = name;
         assembly.Description = NormalizeDescription(request.Description);
+        assembly.IsPurchased = request.IsPurchased;
 
         await _repository.UpdateAsync(assembly, cancellationToken);
         _logger.LogInformation("Обновлена сборка с ID {Id}: {Name}", id, assembly.Name);
@@ -249,6 +253,8 @@ public class AssemblyService : IAssemblyService
             Id = assembly.Id,
             Name = assembly.Name,
             Description = assembly.Description,
+            DrawingCode = assembly.DrawingCode,
+            IsPurchased = assembly.IsPurchased,
             ComponentsCount = components.Count,
             PartsCount = components.Count(c => c.PartId.HasValue),
             SubAssembliesCount = components.Count(c => c.ComponentAssemblyId.HasValue)

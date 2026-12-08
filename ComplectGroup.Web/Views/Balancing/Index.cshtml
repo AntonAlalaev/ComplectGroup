@@ -92,9 +92,13 @@
                     </div>
                 </div>
                 <div class="col-md-2 d-flex flex-column justify-content-end">
-                    <div class="form-check mb-3">
+                    <div class="form-check mb-2">
                         <input class="form-check-input" type="checkbox" id="onlyDeficit" />
                         <label class="form-check-label" for="onlyDeficit">Только дефицитные позиции</label>
+                    </div>
+                    <div class="form-check mb-3" title="Исключить покупные изделия (ПКИ): детали с флагом ПКИ и детали внутри сборок-ПКИ">
+                        <input class="form-check-input" type="checkbox" id="hidePurchased" />
+                        <label class="form-check-label" for="hidePurchased">Скрыть ПКИ (покупные)</label>
                     </div>
                     <button type="button" id="btnApply" class="btn btn-primary mb-2">Применить</button>
                     <button type="button" id="btnReset" class="btn btn-outline-secondary">Сбросить фильтры</button>
@@ -290,7 +294,8 @@
                 chapterIds: selectedValues('filterChapters'),
                 operationGroupIds: byBrigade ? [] : selectedValues('filterGroups'),
                 byBrigade: byBrigade,
-                onlyDeficit: document.getElementById('onlyDeficit').checked
+                onlyDeficit: document.getElementById('onlyDeficit').checked,
+                hidePurchased: document.getElementById('hidePurchased').checked
             };
         }
 
@@ -802,6 +807,7 @@
             document.getElementById('shippingFrom').value = '';
             document.getElementById('shippingTo').value = '';
             document.getElementById('onlyDeficit').checked = false;
+            document.getElementById('hidePurchased').checked = false;
             setSelectedValues('filterComplectations', []);
             setSelectedValues('filterChapters', []);
             setSelectedValues('filterGroups', []);

@@ -152,6 +152,80 @@ public class NormsByComplectationsTests : IAsyncLifetime
         Assert.Empty(withoutNorm.GetProperty("norms").EnumerateArray());
     }
 
+    [Fact]
+    public async Task Data_HidesPurchasedParts_WhenFilterEnabled()
+    {
+        await LoginAsAdminAsync();
+
+        using (var scope = _factory.Services.CreateScope())
+        {
+            var db = scope.ServiceProvider.GetRequiredService<AppDbContext>();
+
+            var chapter = new Chapter { Name = "Раздел ПКИ" };
+            var usualPart = new Part { Name = "Обычная деталь", Chapter = chapter };
+            var purchasedPart = new Part { Name = "ПКИ-деталь", Chapter = chapter, IsPurchased = true };
+            var purchasedAssembly = new Assembly { Name = "ПКИ-сборка", IsPurchased = true };
+            var partInPurchasedAssembly = new Part { Name = "Деталь внутри ПКИ-сборки", Chapter = chapter };
+
+            db.AddRange(chapter, usualPart, purchasedPart, purchasedAssembly, partInPurchasedAssembly);
+            await db.SaveChangesAsync();
+
+            db.AssemblyComponents.Add(new AssemblyComponent
+            {
+                AssemblyId = purchasedAssembly.Id,
+                PartId = partInPurchasedAssembly.Id,
+                Quantity = 2
+            });
+            await db.SaveChangesAsync();
+
+            db.Complectations.Add(new Complectation
+            {
+                Number = "PKI-001",
+                Customer = "Заказчик ПКИ",
+                ShippingDate = new DateOnly(2026, 12, 25),
+                Status = ComplectationStatus.Draft,
+                Positions = new List<Position>
+                {
+                    new() { PartId = usualPart.Id, Quantity = 5 },
+                    new() { PartId = purchasedPart.Id, Quantity = 4 },
+                    new() { PartId = partInPurchasedAssembly.Id, Quantity = 3 }
+                }
+            });
+            await db.SaveChangesAsync();
+        }
+
+        async Task<List<string>> GetRowNamesAsync(bool hidePurchased)
+        {
+            var response = await _client.PostAsJsonAsync("/Planning/NormsByComplectationsData", new
+            {
+                planPeriodStart = "2026-12-22",
+                planPeriodEnd = "2026-12-28",
+                complectationIds = Array.Empty<int>(),
+                chapterIds = Array.Empty<int>(),
+                operationGroupIds = Array.Empty<int>(),
+                byBrigade = false,
+                onlyDeficit = false,
+                hidePurchased
+            });
+
+            Assert.Equal(HttpStatusCode.OK, response.StatusCode);
+
+            using var json = JsonDocument.Parse(await response.Content.ReadAsStringAsync());
+            return json.RootElement.GetProperty("rows").EnumerateArray()
+                .Select(r => r.GetProperty("partName").GetString()!)
+                .ToList();
+        }
+
+        // Без фильтра — все три строки.
+        var all = await GetRowNamesAsync(false);
+        Assert.Equal(3, all.Count);
+
+        // С фильтром — ПКИ-деталь и деталь внутри ПКИ-сборки скрыты.
+        var filtered = await GetRowNamesAsync(true);
+        var expected = Assert.Single(filtered);
+        Assert.Equal("Обычная деталь", expected);
+    }
+
     private async Task LoginAsAdminAsync()
     {
         var loginPage = await _client.GetAsync("/Account/Login");

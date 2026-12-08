@@ -20,6 +20,16 @@ public class Part
     public required Chapter Chapter { get; set; }
 
     /// <summary>
+    /// Шифр чертежа детали (пока не отображается в формах)
+    /// </summary>
+    public string? DrawingCode { get; set; }
+
+    /// <summary>
+    /// Покупное изделие (ПКИ): деталь не производится, а покупается
+    /// </summary>
+    public bool IsPurchased { get; set; }
+
+    /// <summary>
     /// Технологический маршрут детали (операции по бригадам)
     /// </summary>
     public ICollection<PartOperation> Operations { get; set; } = new List<PartOperation>();

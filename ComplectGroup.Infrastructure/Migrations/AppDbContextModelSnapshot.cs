@@ -27,6 +27,12 @@ namespace ComplectGroup.Infrastructure.Migrations
                         .HasMaxLength(1000)
                         .HasColumnType("TEXT");
 
+                    b.Property<string>("DrawingCode")
+                        .HasColumnType("TEXT");
+
+                    b.Property<bool>("IsPurchased")
+                        .HasColumnType("INTEGER");
+
                     b.Property<string>("Name")
                         .IsRequired()
                         .HasMaxLength(255)
@@ -199,6 +205,12 @@ namespace ComplectGroup.Infrastructure.Migrations
                         .HasColumnType("INTEGER");
 
                     b.Property<int>("ChapterId")
+                        .HasColumnType("INTEGER");
+
+                    b.Property<string>("DrawingCode")
+                        .HasColumnType("TEXT");
+
+                    b.Property<bool>("IsPurchased")
                         .HasColumnType("INTEGER");
 
                     b.Property<string>("Name")

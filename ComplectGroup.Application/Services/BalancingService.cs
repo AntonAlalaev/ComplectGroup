@@ -119,7 +119,8 @@ public class BalancingService : IBalancingService
                         PartId = position.PartId,
                         PartName = position.Part?.Name ?? $"Деталь #{position.PartId}",
                         ChapterId = position.Part?.Chapter?.Id ?? 0,
-                        ChapterName = position.Part?.Chapter?.Name ?? string.Empty
+                        ChapterName = position.Part?.Chapter?.Name ?? string.Empty,
+                        PartIsPurchased = position.Part?.IsPurchased ?? false
                     };
                     grouped[position.PartId] = row;
                 }
@@ -137,6 +138,15 @@ public class BalancingService : IBalancingService
         {
             var chapterFilter = filter.ChapterIds.ToHashSet();
             rawRows = rawRows.Where(r => chapterFilter.Contains(r.ChapterId)).ToList();
+        }
+
+        // 4a. Скрыть ПКИ: сам деталь-ПКИ или деталь внутри сборки-ПКИ.
+        if (filter.HidePurchased && rawRows.Count > 0)
+        {
+            var purchasedFromAssemblies = await GetPurchasedSubtreePartIdsAsync(cancellationToken);
+            rawRows = rawRows
+                .Where(r => !(r.PartIsPurchased || purchasedFromAssemblies.Contains(r.PartId)))
+                .ToList();
         }
 
         // 5. Склад и распределение дефицита по строкам.
@@ -704,6 +714,10 @@ public class BalancingService : IBalancingService
         public int RemainingQuantity { get; set; }
         public int ShippedQuantity { get; set; }
         public int RowDeficit { get; set; }
+
+        /// <summary>Признак ПКИ у самой детали.</summary>
+        public bool PartIsPurchased { get; set; }
+
         public List<int> SourcePositionIds { get; set; } = new();
     }
 
@@ -711,6 +725,56 @@ public class BalancingService : IBalancingService
     {
         public Dictionary<int, string> NameByPart { get; } = new();
         public Dictionary<int, string> PathByPart { get; } = new();
+    }
+
+    /// <summary>
+    /// Части, входящие в сборки-ПКИ (напрямую или через вложенные сборки).
+    /// </summary>
+    private async Task<HashSet<int>> GetPurchasedSubtreePartIdsAsync(CancellationToken cancellationToken)
+    {
+        var result = new HashSet<int>();
+
+        var assemblies = await _assemblyRepository.GetAllAsync(cancellationToken);
+        var componentsByAssembly = assemblies
+            .Where(a => a.IsPurchased)
+            .GroupBy(a => a.Id)
+            .ToDictionary(g => g.Key, g => g.SelectMany(a => a.Components).ToList());
+
+        var assemblyById = assemblies.ToDictionary(a => a.Id);
+
+        // Спускаемся вниз по дереву от каждой сборки-ПКИ:
+        // все детали и вложенные сборки покупаются вместе с ней.
+        var queue = new Queue<int>(componentsByAssembly.Keys);
+        var visited = new HashSet<int>(queue);
+
+        while (queue.Count > 0)
+        {
+            var assemblyId = queue.Dequeue();
+            if (!componentsByAssembly.TryGetValue(assemblyId, out var components))
+                continue;
+
+            foreach (var component in components)
+            {
+                if (component.PartId.HasValue)
+                {
+                    result.Add(component.PartId.Value);
+                    continue;
+                }
+
+                if (component.ComponentAssemblyId.HasValue &&
+                    assemblyById.ContainsKey(component.ComponentAssemblyId.Value) &&
+                    visited.Add(component.ComponentAssemblyId.Value))
+                {
+                    var childId = component.ComponentAssemblyId.Value;
+                    queue.Enqueue(childId);
+                    // Вложенная сборка покупается целиком — её состав тоже.
+                    if (assemblyById.TryGetValue(childId, out var child) && !componentsByAssembly.ContainsKey(childId))
+                        componentsByAssembly[childId] = child.Components.ToList();
+                }
+            }
+        }
+
+        return result;
     }
 
     /// <summary>

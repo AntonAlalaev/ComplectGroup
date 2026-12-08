@@ -15,4 +15,10 @@ public class AssemblyFormViewModel
 
     [StringLength(1000, ErrorMessage = "Описание сборки не должно превышать 1000 символов")]
     public string? Description { get; set; }
+
+    /// <summary>
+    /// Покупное изделие (ПКИ): сборка покупается целиком, не производится
+    /// </summary>
+    [Display(Name = "Покупное изделие (ПКИ)")]
+    public bool IsPurchased { get; set; }
 }

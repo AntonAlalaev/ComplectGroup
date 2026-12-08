@@ -12,6 +12,16 @@ public class AssemblyDetailDto
     public string? Description { get; set; }
 
     /// <summary>
+    /// Шифр чертежа сборки
+    /// </summary>
+    public string? DrawingCode { get; set; }
+
+    /// <summary>
+    /// Покупное изделие (ПКИ)
+    /// </summary>
+    public bool IsPurchased { get; set; }
+
+    /// <summary>
     /// Состав сборки
     /// </summary>
     public List<AssemblyComponentDto> Components { get; set; } = new();

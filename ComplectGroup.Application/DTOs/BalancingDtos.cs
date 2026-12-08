@@ -35,6 +35,12 @@ public class BalanceFilterDto
 
     /// <summary>Оставлять только строки с дефицитом.</summary>
     public bool OnlyDeficit { get; set; }
+
+    /// <summary>
+    /// Скрыть покупные изделия (ПКИ): строки деталей с флагом ПКИ
+    /// и деталей, входящих в сборки-ПКИ, исключаются из расчёта.
+    /// </summary>
+    public bool HidePurchased { get; set; }
 }
 
 /// <summary>

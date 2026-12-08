@@ -44,7 +44,10 @@ public class PartService : IPartService
         return parts.Select(MapToDto).ToList();
     }
 
-    public async Task<PartDto> CreateAsync(string name, int chapterId, CancellationToken cancellationToken)
+    public Task<PartDto> CreateAsync(string name, int chapterId, CancellationToken cancellationToken)
+        => CreateAsync(name, chapterId, false, cancellationToken);
+
+    public async Task<PartDto> CreateAsync(string name, int chapterId, bool isPurchased, CancellationToken cancellationToken)
     {
         if (string.IsNullOrWhiteSpace(name))
             throw new ArgumentException("Название детали обязательно");
@@ -52,7 +55,7 @@ public class PartService : IPartService
         var chapter = await _chapterRepository.GetByIdAsync(chapterId, cancellationToken)
             ?? throw new KeyNotFoundException($"Раздел комплектации с ID {chapterId} не найдена");
 
-        var part = new Part { Name = name, Chapter = chapter };
+        var part = new Part { Name = name, Chapter = chapter, IsPurchased = isPurchased };
         await _repository.AddAsync(part, cancellationToken);
 
         _logger.LogInformation("Создана деталь: {Name} в разделе {ChapterId}", name, chapterId);
@@ -60,6 +63,15 @@ public class PartService : IPartService
     }
 
     public async Task<PartDto> UpdateAsync(int id, string name, int chapterId, CancellationToken cancellationToken)
+    {
+        // Старый вариант обновления: признак ПКИ не трогаем.
+        var part = await _repository.GetByIdAsync(id, cancellationToken)
+            ?? throw new KeyNotFoundException($"Деталь с ID {id} не найдена");
+
+        return await UpdateAsync(id, name, chapterId, part.IsPurchased, cancellationToken);
+    }
+
+    public async Task<PartDto> UpdateAsync(int id, string name, int chapterId, bool isPurchased, CancellationToken cancellationToken)
     {
         if (string.IsNullOrWhiteSpace(name))
             throw new ArgumentException("Название детали обязательно");
@@ -72,6 +84,7 @@ public class PartService : IPartService
 
         part.Name = name;
         part.Chapter = chapter;
+        part.IsPurchased = isPurchased;
         await _repository.UpdateAsync(part, cancellationToken);
 
         _logger.LogInformation("Обновлена деталь с ID {Id}: {Name}", id, name);
@@ -92,6 +105,8 @@ public class PartService : IPartService
         {
             Id = part.Id,
             Name = part.Name,
-            Chapter = new ChapterDto { Id = part.Chapter.Id, Name = part.Chapter.Name }
+            Chapter = new ChapterDto { Id = part.Chapter.Id, Name = part.Chapter.Name },
+            DrawingCode = part.DrawingCode,
+            IsPurchased = part.IsPurchased
         };
 }

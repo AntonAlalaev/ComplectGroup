@@ -44,6 +44,11 @@
                                 <a asp-action="Details" asp-route-id="@assembly.Id" class="fw-semibold text-decoration-none">
                                     @assembly.Name
                                 </a>
+                                @if (assembly.IsPurchased)
+                                {
+                                    <span class="badge bg-info text-dark ms-1"
+                                          title="Покупное изделие — можно скрыть фильтром «Скрыть ПКИ» в балансировке">ПКИ</span>
+                                }
                             </td>
                             <td>@(string.IsNullOrWhiteSpace(assembly.Description) ? "—" : assembly.Description)</td>
                             <td>

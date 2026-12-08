@@ -25,6 +25,13 @@
                     </select>
                 </div>
 
+                <div class="form-check mb-3">
+                    <input type="checkbox" class="form-check-input" id="isPurchased" name="isPurchased" value="true">
+                    <label class="form-check-label" for="isPurchased">
+                        Покупное изделие (ПКИ) — покупается, не производится
+                    </label>
+                </div>
+
                 <div class="d-grid gap-2">
                     <button type="submit" class="btn btn-primary btn-lg">Создать</button>
                     <a href="@Url.Action("Index")" class="btn btn-secondary">Отмена</a>

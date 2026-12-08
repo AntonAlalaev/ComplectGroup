@@ -74,7 +74,8 @@ public class PartsController : Controller
                     ChapterId = p.Chapter.Id,
                     ChapterName = p.Chapter.Name,
                     OperationsCount = operationsByPart.TryGetValue(p.Id, out var c) ? c : 0,
-                    AvailableQuantity = stockByPart.TryGetValue(p.Id, out var s) ? s : 0
+                    AvailableQuantity = stockByPart.TryGetValue(p.Id, out var s) ? s : 0,
+                    IsPurchased = p.IsPurchased
                 })
                 .ToList();
 
@@ -157,7 +158,7 @@ public class PartsController : Controller
 
     [HttpPost]
     [Authorize(Policy = "CanManageParts")]
-    public async Task<IActionResult> Create(string name, int chapterId, CancellationToken cancellationToken)
+    public async Task<IActionResult> Create(string name, int chapterId, bool isPurchased, CancellationToken cancellationToken)
     {
         if (string.IsNullOrWhiteSpace(name) || chapterId <= 0)
         {
@@ -167,7 +168,7 @@ public class PartsController : Controller
 
         try
         {
-            await _partService.CreateAsync(name, chapterId, cancellationToken);
+            await _partService.CreateAsync(name, chapterId, isPurchased, cancellationToken);
             TempData["Success"] = "Деталь успешно создана";
             return RedirectToAction(nameof(Index));
         }
@@ -181,6 +182,70 @@ public class PartsController : Controller
             _logger.LogError(ex, "Ошибка при создании детали");
             ModelState.AddModelError("", "Ошибка при сохранении");
             return View();
+        }
+    }
+
+    [HttpGet]
+    [Authorize(Policy = "CanManageParts")]
+    public async Task<IActionResult> Edit(int id, CancellationToken cancellationToken)
+    {
+        try
+        {
+            var part = await _partService.GetByIdAsync(id, cancellationToken);
+            if (part is null)
+            {
+                TempData["Error"] = $"Деталь с ID {id} не найдена";
+                return RedirectToAction(nameof(Index));
+            }
+
+            var model = new PartFormViewModel
+            {
+                Id = part.Id,
+                Name = part.Name,
+                ChapterId = part.Chapter.Id,
+                IsPurchased = part.IsPurchased
+            };
+            ViewBag.Chapters = await _chapterService.GetAllAsync(cancellationToken);
+            return View("Edit", model);
+        }
+        catch (Exception ex)
+        {
+            _logger.LogError(ex, "Ошибка при загрузке детали {Id}", id);
+            TempData["Error"] = "Ошибка при загрузке детали";
+            return RedirectToAction(nameof(Index));
+        }
+    }
+
+    [HttpPost]
+    [Authorize(Policy = "CanManageParts")]
+    [ValidateAntiForgeryToken]
+    public async Task<IActionResult> Edit(PartFormViewModel model, CancellationToken cancellationToken)
+    {
+        if (!ModelState.IsValid)
+        {
+            ViewBag.Chapters = await _chapterService.GetAllAsync(cancellationToken);
+            return View("Edit", model);
+        }
+
+        try
+        {
+            await _partService.UpdateAsync(
+                model.Id, model.Name.Trim(), model.ChapterId, model.IsPurchased, cancellationToken);
+            TempData["Success"] = "Деталь успешно обновлена";
+            return RedirectToAction(nameof(Index));
+        }
+        catch (KeyNotFoundException ex)
+        {
+            ModelState.AddModelError("", ex.Message);
+            ViewBag.Chapters = await _chapterService.GetAllAsync(cancellationToken);
+            return View("Edit", model);
+        }
+        catch (Exception ex)
+        {
+            _logger.LogError(ex, "Ошибка при обновлении детали {Id}", model.Id);
+            ModelState.AddModelError("", "Ошибка при сохранении");
+            ViewBag.Chapters = await _chapterService.GetAllAsync(cancellationToken);
+            return View("Edit", model);
         }
     }
 

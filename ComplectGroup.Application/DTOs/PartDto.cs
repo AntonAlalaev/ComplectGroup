@@ -19,4 +19,14 @@ public class PartDto
     /// Раздел комплектации, к которому относится деталь
     /// </summary>
     public ChapterDto Chapter { get; set; } = default!;
+
+    /// <summary>
+    /// Шифр чертежа детали
+    /// </summary>
+    public string? DrawingCode { get; set; }
+
+    /// <summary>
+    /// Покупное изделие (ПКИ)
+    /// </summary>
+    public bool IsPurchased { get; set; }
 }

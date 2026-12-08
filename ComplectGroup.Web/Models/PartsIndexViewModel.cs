@@ -30,5 +30,10 @@ public class PartsIndexViewModel
         public string ChapterName { get; set; } = string.Empty;
         public int OperationsCount { get; set; }
         public int AvailableQuantity { get; set; }
+
+        /// <summary>
+        /// Покупное изделие (ПКИ)
+        /// </summary>
+        public bool IsPurchased { get; set; }
     }
 }

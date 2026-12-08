@@ -106,7 +106,14 @@
                     {
                         <tr>
                             <td>@part.Id</td>
-                            <td class="fw-semibold">@part.Name</td>
+                            <td class="fw-semibold">
+                                @part.Name
+                                @if (part.IsPurchased)
+                                {
+                                    <span class="badge bg-info text-dark ms-1"
+                                          title="Покупное изделие — можно скрыть фильтром «Скрыть ПКИ» в балансировке">ПКИ</span>
+                                }
+                            </td>
                             <td>@part.ChapterName</td>
                             <td class="text-center">
                                 @if (part.OperationsCount > 0)

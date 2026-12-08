@@ -28,9 +28,19 @@ public interface IPartService
     Task<PartDto> CreateAsync(string name, int chapterId, CancellationToken cancellationToken);
 
     /// <summary>
+    /// Создать новую деталь с признаком ПКИ
+    /// </summary>
+    Task<PartDto> CreateAsync(string name, int chapterId, bool isPurchased, CancellationToken cancellationToken);
+
+    /// <summary>
     /// Обновить деталь
     /// </summary>
     Task<PartDto> UpdateAsync(int id, string name, int chapterId, CancellationToken cancellationToken);
+
+    /// <summary>
+    /// Обновить деталь вместе с признаком ПКИ
+    /// </summary>
+    Task<PartDto> UpdateAsync(int id, string name, int chapterId, bool isPurchased, CancellationToken cancellationToken);
 
     /// <summary>
     /// Удалить деталь

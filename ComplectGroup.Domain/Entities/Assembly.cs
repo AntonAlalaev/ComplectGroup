@@ -21,6 +21,16 @@ public class Assembly
     public string? Description { get; set; }
 
     /// <summary>
+    /// Шифр чертежа сборки (пока не отображается в формах)
+    /// </summary>
+    public string? DrawingCode { get; set; }
+
+    /// <summary>
+    /// Покупное изделие (ПКИ): сборка не производится, а покупается целиком
+    /// </summary>
+    public bool IsPurchased { get; set; }
+
+    /// <summary>
     /// Состав сборки (детали и вложенные сборки)
     /// </summary>
     public ICollection<AssemblyComponent> Components { get; set; } = new List<AssemblyComponent>();
