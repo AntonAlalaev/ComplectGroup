@@ -1,0 +1,398 @@
+@{
+    ViewData["Title"] = "Нормирование на основе комплектаций";
+    var today = DateTime.Today;
+}
+
+<div class="container-fluid mt-4">
+    <div class="d-flex justify-content-between align-items-center mb-3">
+        <div>
+            <h1 class="mb-0">📐 Нормирование на основе комплектаций</h1>
+            <div class="text-muted small">
+                Потребность заказов и нормы деталей: нажмите «Нормы» в строке — откроется редактор
+                маршрута; после сохранения норм таблица пересчитается
+            </div>
+        </div>
+        <div class="d-flex gap-2">
+            <a asp-controller="Planning" asp-action="Index" class="btn btn-outline-secondary">Нормирование</a>
+            <a asp-controller="Balancing" asp-action="Index" class="btn btn-outline-primary">Балансировка →</a>
+        </div>
+    </div>
+
+    <div class="card mb-3">
+        <div class="card-body">
+            <div class="row g-3">
+                <div class="col-md-4">
+                    <label class="form-label" for="filterComplectations">Комплектации</label>
+                    <select id="filterComplectations" class="form-select" multiple size="6"></select>
+                    <div class="form-text">Только не полностью отгруженные. Пусто — все.</div>
+                </div>
+                <div class="col-md-3">
+                    <label class="form-label" for="filterChapters">Разделы</label>
+                    <select id="filterChapters" class="form-select" multiple size="6"></select>
+                    <div class="form-text">Пусто — все разделы.</div>
+                </div>
+                <div class="col-md-3 d-flex flex-column justify-content-end">
+                    <div class="form-check mb-2">
+                        <input class="form-check-input" type="checkbox" id="onlyWithoutNorms" />
+                        <label class="form-check-label" for="onlyWithoutNorms">Только детали без норм</label>
+                    </div>
+                    <div class="form-check mb-3">
+                        <input class="form-check-input" type="checkbox" id="onlyDeficit" />
+                        <label class="form-check-label" for="onlyDeficit">Только дефицитные позиции</label>
+                    </div>
+                </div>
+                <div class="col-md-2 d-flex flex-column justify-content-end">
+                    <button type="button" id="btnApply" class="btn btn-primary mb-2">Применить</button>
+                    <button type="button" id="btnReset" class="btn btn-outline-secondary">Сбросить фильтры</button>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <div id="summary" class="alert alert-secondary py-2">
+        Загрузка данных…
+    </div>
+
+    <div id="emptyState" class="alert alert-success d-none"></div>
+
+    <div class="table-responsive border rounded balance-wrap" style="max-height: 68vh;">
+        <table class="table table-sm table-bordered align-middle mb-0" id="normsTable">
+            <thead class="table-light" id="normsHead"></thead>
+            <tbody id="normsBody"></tbody>
+        </table>
+    </div>
+</div>
+
+<!-- Подчинённая форма: редактор маршрута детали -->
+<div class="modal fade" id="routeModal" tabindex="-1" aria-hidden="true">
+    <div class="modal-dialog modal-xl modal-dialog-centered">
+        <div class="modal-content">
+            <div class="modal-header py-2">
+                <h5 class="modal-title" id="routeModalTitle">Маршрут детали</h5>
+                <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Закрыть"></button>
+            </div>
+            <div class="modal-body p-0">
+                <iframe id="routeFrame" style="width: 100%; height: 75vh; border: 0;"></iframe>
+            </div>
+            <div class="modal-footer py-1">
+                <span class="text-muted small me-auto">После сохранения норм закройте окно — таблица пересчитается</span>
+                <button type="button" class="btn btn-primary" data-bs-dismiss="modal">Готово</button>
+            </div>
+        </div>
+    </div>
+</div>
+
+<style>
+    .balance-wrap { overflow: auto; }
+
+    #normsTable .bal-sticky-top,
+    #normsTable .bal-sticky-left {
+        position: sticky;
+        background-clip: padding-box;
+    }
+
+    #normsTable .bal-sticky-top { z-index: 4; }
+    #normsTable .bal-sticky-left { z-index: 3; }
+    #normsTable .bal-sticky-top.bal-sticky-left { z-index: 6; }
+
+    #normsTable tbody .bal-sticky-left { background-color: #fff; }
+    #normsTable thead .bal-sticky-left { background-color: var(--bs-table-bg, #f8f9fa); }
+
+    #normsTable.table-hover tbody tr:hover .bal-sticky-left {
+        background-color: var(--bs-table-hover-bg, #f8f9fa);
+    }
+
+    #normsTable .bal-sticky-left { box-shadow: inset -1px 0 0 #dee2e6; }
+    #normsTable .bal-sticky-top { box-shadow: inset 0 -1px 0 #dee2e6; }
+    #normsTable .bal-sticky-top.bal-sticky-left {
+        box-shadow: inset -1px 0 0 #dee2e6, inset 0 -1px 0 #dee2e6;
+    }
+
+    #normsTable th { min-width: 70px; }
+</style>
+
+<form id="afForm" class="d-none">@Html.AntiForgeryToken()</form>
+
+@section Scripts {
+<script>
+    (function () {
+        const state = { result: null, filtered: [] };
+
+        function selectedValues(id) {
+            const el = document.getElementById(id);
+            return Array.from(el.selectedOptions).map(o => Number(o.value));
+        }
+
+        function fillSelect(id, items, labelFn, preserveSelection) {
+            const el = document.getElementById(id);
+            const selected = preserveSelection
+                ? Array.from(el.selectedOptions).map(o => Number(o.value))
+                : [];
+
+            el.innerHTML = '';
+            items.forEach(item => {
+                const option = document.createElement('option');
+                option.value = String(item.id);
+                option.textContent = labelFn(item);
+                el.appendChild(option);
+            });
+
+            if (selected.length > 0) {
+                Array.from(el.options).forEach(o => {
+                    o.selected = selected.includes(Number(o.value));
+                });
+            }
+        }
+
+        function formatDate(value) {
+            if (!value) return '';
+            const parts = String(value).split('-');
+            if (parts.length !== 3) return value;
+            return parts[2] + '.' + parts[1] + '.' + parts[0];
+        }
+
+        function fmt(value, digits) {
+            if (value === null || value === undefined || isNaN(value)) return '0';
+            return Number(value).toLocaleString('ru-RU', {
+                minimumFractionDigits: 0,
+                maximumFractionDigits: digits ?? 2
+            });
+        }
+
+        function buildFilter() {
+            return {
+                planPeriodStart: '@today.ToString("yyyy-MM-dd")',
+                planPeriodEnd: '@today.AddDays(6).ToString("yyyy-MM-dd")',
+                complectationIds: selectedValues('filterComplectations'),
+                chapterIds: selectedValues('filterChapters'),
+                operationGroupIds: [],
+                byBrigade: false,
+                onlyDeficit: document.getElementById('onlyDeficit').checked
+            };
+        }
+
+        async function loadData() {
+            const summary = document.getElementById('summary');
+            summary.className = 'alert alert-secondary py-2';
+            summary.textContent = 'Загрузка данных…';
+
+            try {
+                const response = await fetch('/Planning/NormsByComplectationsData', {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify(buildFilter())
+                });
+
+                if (!response.ok) {
+                    let message = 'Не удалось загрузить данные';
+                    try {
+                        const err = await response.json();
+                        if (err.error) message = err.error;
+                    } catch (e) { /* ignore */ }
+                    throw new Error(message);
+                }
+
+                state.result = await response.json();
+                fillSelect('filterComplectations', state.result.complectations, c =>
+                    c.number + ' · ' + formatDate(c.shippingDate) + (c.customer ? ' · ' + c.customer : ''),
+                    true);
+                fillSelect('filterChapters', state.result.chapters, c => c.name, true);
+
+                applyFilters();
+            } catch (e) {
+                summary.className = 'alert alert-danger py-2';
+                summary.textContent = e.message || 'Ошибка загрузки данных';
+            }
+        }
+
+        function applyFilters() {
+            const rows = state.result.rows || [];
+            const onlyWithoutNorms = document.getElementById('onlyWithoutNorms').checked;
+
+            state.filtered = onlyWithoutNorms
+                ? rows.filter(r => !r.norms || r.norms.length === 0)
+                : rows.slice();
+
+            render();
+        }
+
+        function render() {
+            const rows = state.filtered;
+            const head = document.getElementById('normsHead');
+            const body = document.getElementById('normsBody');
+            const empty = document.getElementById('emptyState');
+            const summary = document.getElementById('summary');
+
+            const withNorms = rows.filter(r => r.norms && r.norms.length > 0);
+            const withoutNorms = rows.length - withNorms.length;
+
+            summary.className = 'alert alert-secondary py-2';
+            summary.innerHTML = 'Строк: <strong>' + rows.length + '</strong>' +
+                ' · с нормами: <strong class="text-success">' + withNorms.length + '</strong>' +
+                ' · <span class="' + (withoutNorms > 0 ? 'text-danger fw-semibold' : '') + '">без норм: ' +
+                withoutNorms + '</span>';
+
+            if (rows.length === 0) {
+                empty.classList.remove('d-none');
+                empty.textContent = 'Ничего не найдено — все потребности покрыты или фильтры слишком строгие.';
+            } else {
+                empty.classList.add('d-none');
+                empty.textContent = '';
+            }
+
+            const baseColumns = ['№ компл.', 'Дата отгрузки', 'Сб. единица', 'Деталь', 'Потребность, шт', 'Норма на 1 шт'];
+
+            let headHtml = '<tr>';
+            baseColumns.forEach(function (title, index) {
+                const cls = index >= 4 ? 'text-end' : '';
+                headHtml += '<th class="' + cls + '">' + title + '</th>';
+            });
+            headHtml += '<th class="text-center">Действия</th>';
+            headHtml += '</tr>';
+            head.innerHTML = headHtml;
+
+            let bodyHtml = '';
+            rows.forEach(function (row) {
+                const hasRoute = row.norms && row.norms.length > 0;
+                const normHours = Number(row.totalNormHours || 0);
+
+                bodyHtml += '<tr>';
+                bodyHtml += '<td class="fw-semibold">' + escapeHtml(row.complectationNumber || '') + '</td>';
+                bodyHtml += '<td class="text-nowrap">' + formatDate(row.shippingDate) + '</td>';
+                bodyHtml += '<td class="small" title="' + escapeAttr(row.assemblyPath || '') + '">' +
+                    escapeHtml(row.assemblyName || '') + '</td>';
+                bodyHtml += '<td>' + escapeHtml(row.partName || '') +
+                    (row.chapterName ? '<div class="small text-muted">' + escapeHtml(row.chapterName) + '</div>' : '') +
+                    '</td>';
+                bodyHtml += '<td class="text-end">' + row.remainingQuantity + '</td>';
+
+                if (hasRoute) {
+                    bodyHtml += '<td class="text-end fw-semibold text-success">' + fmt(normHours, 2) + ' н/ч</td>';
+                } else {
+                    bodyHtml += '<td class="text-end">' +
+                        '<span class="badge bg-danger" title="Маршрут не задан — нормирование невозможно">' +
+                        'нет нормы</span></td>';
+                }
+
+                bodyHtml += '<td class="text-center text-nowrap">' +
+                    '<button type="button" class="btn btn-sm ' + (hasRoute ? 'btn-outline-primary' : 'btn-danger') + '"' +
+                    ' onclick="openRouteModal(' + row.partId + ', \'' + escapeAttr(row.partName || '') + '\')">' +
+                    '⚙ Нормы</button>' +
+                    '</td>';
+
+                bodyHtml += '</tr>';
+            });
+            body.innerHTML = bodyHtml;
+
+            applySticky();
+        }
+
+        function escapeHtml(text) {
+            const div = document.createElement('div');
+            div.textContent = text == null ? '' : String(text);
+            return div.innerHTML;
+        }
+
+        function escapeAttr(text) {
+            return escapeHtml(text).replace(/"/g, '&quot;');
+        }
+
+        // ===== Подчинённая форма: редактор маршрута в модальном окне =====
+        let routeFrameLoaded = false;
+
+        window.openRouteModal = function (partId, partName) {
+            const frame = document.getElementById('routeFrame');
+            routeFrameLoaded = false;
+            document.getElementById('routeModalTitle').textContent = 'Маршрут и нормы: ' + (partName || 'деталь #' + partId);
+            frame.src = '/Planning/PartRoute?partId=' + partId;
+            bootstrap.Modal.getOrCreateInstance(document.getElementById('routeModal')).show();
+        };
+
+        document.getElementById('routeFrame').addEventListener('load', function () {
+            // После первого открытия каждое возврат на редактор (сохранение операции)
+            // означает возможное изменение норм — пересчитываем таблицу.
+            if (routeFrameLoaded) {
+                loadData();
+            }
+            routeFrameLoaded = true;
+        });
+
+        document.getElementById('routeModal').addEventListener('hidden.bs.modal', function () {
+            document.getElementById('routeFrame').src = 'about:blank';
+            loadData();
+        });
+
+        // ===== Прилипающие колонки и шапка =====
+        function cellOffset(cell, tableRect) {
+            const rect = cell.getBoundingClientRect();
+            return {
+                top: Math.round(rect.top - tableRect.top),
+                left: Math.round(rect.left - tableRect.left)
+            };
+        }
+
+        function applySticky() {
+            const table = document.getElementById('normsTable');
+            const firstRow = table.tBodies.length > 0 ? table.tBodies[0].rows[0] : null;
+            if (!firstRow || firstRow.cells.length < 6) return;
+
+            const tableRect = table.getBoundingClientRect();
+            const leftEnd = cellOffset(firstRow.cells[4], tableRect).left;
+
+            Array.from(table.tHead.rows).forEach(function (tr) {
+                Array.from(tr.cells).forEach(function (cell) {
+                    cell.classList.remove('bal-sticky-left');
+                    cell.style.left = '';
+
+                    const off = cellOffset(cell, tableRect);
+                    cell.classList.add('bal-sticky-top');
+                    cell.style.top = off.top + 'px';
+
+                    if (off.left < leftEnd) {
+                        cell.style.left = off.left + 'px';
+                        cell.classList.add('bal-sticky-left');
+                    }
+                });
+            });
+
+            Array.from(table.tBodies[0].rows).forEach(function (tr) {
+                Array.from(tr.cells).forEach(function (cell, index) {
+                    cell.classList.remove('bal-sticky-left');
+                    cell.style.left = '';
+
+                    if (index < 4) {
+                        const off = cellOffset(cell, tableRect);
+                        cell.style.left = off.left + 'px';
+                        cell.classList.add('bal-sticky-left');
+                    }
+                });
+            });
+        }
+
+        let stickyTimer = null;
+        function scheduleApplySticky() {
+            clearTimeout(stickyTimer);
+            stickyTimer = setTimeout(function () {
+                if (state.result) applySticky();
+            }, 120);
+        }
+        window.addEventListener('resize', scheduleApplySticky);
+        if (window.ResizeObserver) {
+            const stickyObserver = new ResizeObserver(scheduleApplySticky);
+            stickyObserver.observe(document.querySelector('.balance-wrap'));
+            stickyObserver.observe(document.getElementById('normsTable'));
+        }
+
+        document.getElementById('btnApply').addEventListener('click', loadData);
+        document.getElementById('btnReset').addEventListener('click', function () {
+            document.getElementById('onlyWithoutNorms').checked = false;
+            document.getElementById('onlyDeficit').checked = false;
+            loadData();
+        });
+        document.getElementById('onlyWithoutNorms').addEventListener('change', applyFilters);
+        document.getElementById('onlyDeficit').addEventListener('change', loadData);
+
+        loadData();
+    })();
+</script>
+}

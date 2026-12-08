@@ -16,6 +16,7 @@ public class PlanningController : Controller
     private readonly IPartOperationService _partOperationService;
     private readonly IPartService _partService;
     private readonly IChapterService _chapterService;
+    private readonly IBalancingService _balancingService;
     private readonly ILogger<PlanningController> _logger;
 
     public PlanningController(
@@ -25,6 +26,7 @@ public class PlanningController : Controller
         IPartOperationService partOperationService,
         IPartService partService,
         IChapterService chapterService,
+        IBalancingService balancingService,
         ILogger<PlanningController> logger)
     {
         _brigadeService = brigadeService;
@@ -33,6 +35,7 @@ public class PlanningController : Controller
         _partOperationService = partOperationService;
         _partService = partService;
         _chapterService = chapterService;
+        _balancingService = balancingService;
         _logger = logger;
     }
 
@@ -75,6 +78,57 @@ public class PlanningController : Controller
             TempData["Error"] = "Ошибка при загрузке бригад";
             return View(new List<BrigadeDto>());
         }
+    }
+
+    // ===== НОРМИРОВАНИЕ НА ОСНОВЕ КОМПЛЕКТАЦИЙ =====
+
+    /// <summary>
+    /// Таблица потребности по комплектациям с нормами детали
+    /// и быстрым доступом к редактору маршрута (подчинённая форма).
+    /// </summary>
+    [HttpGet]
+    public IActionResult NormsByComplectations()
+    {
+        return View();
+    }
+
+    /// <summary>
+    /// Данные таблицы нормирования по фильтру (тот же движок, что у балансировки).
+    /// </summary>
+    [HttpPost]
+    public async Task<IActionResult> NormsByComplectationsData(
+        [FromBody] BalanceFilterDto filter,
+        CancellationToken cancellationToken)
+    {
+        try
+        {
+            NormalizeBalanceFilter(filter);
+            filter.OnlyDeficit = false;
+
+            var result = await _balancingService.BuildAsync(filter, cancellationToken);
+            return Json(result);
+        }
+        catch (Exception ex)
+        {
+            _logger.LogError(ex, "Ошибка расчёта нормирования по комплектациям");
+            return BadRequest(new { error = "Не удалось рассчитать таблицу нормирования" });
+        }
+    }
+
+    private static void NormalizeBalanceFilter(BalanceFilterDto filter)
+    {
+        var today = DateTime.Today;
+        if (filter.PlanPeriodStart == default)
+        {
+            var monday = today.AddDays(-(((int)today.DayOfWeek + 6) % 7));
+            filter.PlanPeriodStart = monday;
+        }
+
+        if (filter.PlanPeriodEnd == default)
+            filter.PlanPeriodEnd = filter.PlanPeriodStart.AddDays(6);
+
+        if (filter.PlanPeriodStart > filter.PlanPeriodEnd)
+            (filter.PlanPeriodStart, filter.PlanPeriodEnd) = (filter.PlanPeriodEnd, filter.PlanPeriodStart);
     }
 
     [HttpGet]
