@@ -184,6 +184,7 @@ public class PlanningController : Controller
                 Id = dto.Id,
                 Name = dto.Name,
                 Description = dto.Description,
+                SortOrder = dto.SortOrder,
                 IsActive = dto.IsActive,
                 Headcount = dto.Headcount,
                 ShiftMinutes = dto.ShiftMinutes,
@@ -791,7 +792,6 @@ public class PlanningController : Controller
         var operationTypes = await _operationTypeService.GetAllAsync(cancellationToken);
 
         model.Brigades = brigades
-            .OrderBy(b => b.Name)
             .Select(b => new SelectListItem
             {
                 Value = b.Id.ToString(),
@@ -845,6 +845,7 @@ public class PlanningController : Controller
     {
         Name = model.Name,
         Description = model.Description,
+        SortOrder = model.SortOrder,
         IsActive = model.IsActive,
         Headcount = model.Headcount,
         ShiftMinutes = model.ShiftMinutes,

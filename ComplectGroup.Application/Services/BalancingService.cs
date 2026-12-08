@@ -219,12 +219,12 @@ public class BalancingService : IBalancingService
         var brigades = await GetBrigadesAsync(cancellationToken);
         var brigadeById = brigades.ToDictionary(b => b.Id);
 
-        // Номер передела (группы операций) для сортировки:
-        // без группы или без номера — в начале (по Id бригады), затем по номеру.
+        // Сортировка колонок-бригад: сначала номер бригады (свой), затем —
+        // номер передела её группы операций. Всё без номера — в начале (по Id).
         var groupSortOrders = (await _operationGroupRepository.GetAllAsync(cancellationToken))
             .ToDictionary(g => g.Id, g => g.SortOrder);
 
-        int? BrigadeSortOrder(Brigade brigade)
+        int? GroupSortOrder(Brigade brigade)
         {
             if (brigade.OperationGroupId.HasValue &&
                 groupSortOrders.TryGetValue(brigade.OperationGroupId.Value, out var sortOrder))
@@ -241,7 +241,8 @@ public class BalancingService : IBalancingService
         {
             // Режим «по переделам»: колонка на каждую бригаду справочника,
             // в том числе без операций в выбранных строках — все переделы видны сразу.
-            // Порядок: бригады без номера передела — в начале (по Id), затем по номеру.
+            // Порядок: бригады без своего номера — в начале (по Id, внутри — по номеру
+            // передела группы), затем бригады по своему номеру.
             var groupDto = new BalanceGroupDto
             {
                 OperationGroupId = BalancingByBrigadeGroupId,
@@ -249,8 +250,10 @@ public class BalancingService : IBalancingService
             };
 
             foreach (var brigade in brigades
-                         .OrderBy(b => BrigadeSortOrder(b).HasValue ? 1 : 0)
-                         .ThenBy(b => BrigadeSortOrder(b) ?? 0)
+                         .OrderBy(b => b.SortOrder.HasValue ? 1 : 0)
+                         .ThenBy(b => b.SortOrder ?? 0)
+                         .ThenBy(b => GroupSortOrder(b).HasValue ? 1 : 0)
+                         .ThenBy(b => GroupSortOrder(b) ?? 0)
                          .ThenBy(b => b.Id))
             {
                 var columnDto = new BalanceColumnDto

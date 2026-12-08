@@ -29,6 +29,7 @@
                 <thead class="table-dark">
                     <tr>
                         <th>ID</th>
+                        <th>Номер</th>
                         <th>Название</th>
                         <th>Описание</th>
                         <th>Активна</th>
@@ -46,6 +47,16 @@
                     {
                         <tr>
                             <td>@brigade.Id</td>
+                            <td>
+                                @if (brigade.SortOrder.HasValue)
+                                {
+                                    <span class="badge bg-primary">@brigade.SortOrder</span>
+                                }
+                                else
+                                {
+                                    <span class="text-muted" title="Без номера — бригада в начале, сортировка по ID">—</span>
+                                }
+                            </td>
                             <td>@brigade.Name</td>
                             <td class="small">@(string.IsNullOrWhiteSpace(brigade.Description) ? "-" : brigade.Description)</td>
                             <td>

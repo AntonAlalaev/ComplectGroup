@@ -24,6 +24,17 @@
                 </div>
 
                 <div class="form-group mb-3">
+                    <label asp-for="SortOrder" class="form-label">Номер бригады</label>
+                    <input asp-for="SortOrder" type="number" class="form-control"
+                           placeholder="не задан" min="0" max="9999" />
+                    <span asp-validation-for="SortOrder" class="text-danger"></span>
+                    <div class="form-text">
+                        Для сортировки: пусто — бригада в начале (по ID),
+                        задан — бригады идут по номеру
+                    </div>
+                </div>
+
+                <div class="form-group mb-3">
                     <label asp-for="OperationGroupId" class="form-label">Основной передел</label>
                     <select asp-for="OperationGroupId" asp-items="Model.OperationGroups" class="form-select">
                         <option value="">— не задан —</option>

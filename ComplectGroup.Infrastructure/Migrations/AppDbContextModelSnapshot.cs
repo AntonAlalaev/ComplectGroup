@@ -251,6 +251,9 @@ namespace ComplectGroup.Infrastructure.Migrations
                         .HasColumnType("INTEGER")
                         .HasDefaultValue(1);
 
+                    b.Property<int?>("SortOrder")
+                        .HasColumnType("INTEGER");
+
                     b.Property<int>("WorkingDaysPerWeek")
                         .ValueGeneratedOnAdd()
                         .HasColumnType("INTEGER")

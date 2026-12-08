@@ -21,6 +21,12 @@ public class Brigade
     public string? Description { get; set; }
 
     /// <summary>
+    /// Номер бригады для сортировки в формах и балансировке.
+    /// Пусто — бригада идёт в начале, отсортированная по Id.
+    /// </summary>
+    public int? SortOrder { get; set; }
+
+    /// <summary>
     /// Признак активности бригады
     /// </summary>
     public bool IsActive { get; set; } = true;

@@ -14,6 +14,13 @@ public class BrigadeFormViewModel
     [StringLength(1000, ErrorMessage = "Описание бригады не должно превышать 1000 символов")]
     public string? Description { get; set; }
 
+    /// <summary>
+    /// Номер бригады для сортировки в формах и балансировке. Необязательно.
+    /// </summary>
+    [Range(0, 9999, ErrorMessage = "Номер бригады должен быть от 0 до 9999")]
+    [Display(Name = "Номер бригады")]
+    public int? SortOrder { get; set; }
+
     public bool IsActive { get; set; } = true;
 
     [Range(1, 1000, ErrorMessage = "Численность бригады должна быть от 1 до 1000 человек")]

@@ -22,6 +22,14 @@ public class BrigadeService : IBrigadeService
     public async Task<List<BrigadeDto>> GetAllAsync(CancellationToken cancellationToken)
     {
         var brigades = await _repository.GetAllAsync(cancellationToken);
+
+        // Сортировка: без номера — в начале (по Id), затем по номеру, внутри номера — по Id.
+        brigades = brigades
+            .OrderBy(b => b.SortOrder.HasValue ? 1 : 0)
+            .ThenBy(b => b.SortOrder ?? 0)
+            .ThenBy(b => b.Id)
+            .ToList();
+
         return brigades.Select(MapToDto).ToList();
     }
 
@@ -45,6 +53,7 @@ public class BrigadeService : IBrigadeService
         {
             Name = name,
             Description = NormalizeDescription(request.Description),
+            SortOrder = request.SortOrder,
             IsActive = request.IsActive,
             Headcount = request.Headcount,
             ShiftMinutes = request.ShiftMinutes,
@@ -72,6 +81,7 @@ public class BrigadeService : IBrigadeService
 
         brigade.Name = name;
         brigade.Description = NormalizeDescription(request.Description);
+        brigade.SortOrder = request.SortOrder;
         brigade.IsActive = request.IsActive;
         brigade.Headcount = request.Headcount;
         brigade.ShiftMinutes = request.ShiftMinutes;
@@ -109,6 +119,9 @@ public class BrigadeService : IBrigadeService
         if (request.Description?.Trim().Length > 1000)
             throw new ArgumentException("Описание бригады не должно превышать 1000 символов");
 
+        if (request.SortOrder.HasValue && (request.SortOrder.Value < 0 || request.SortOrder.Value > 9999))
+            throw new ArgumentException("Номер бригады должен быть от 0 до 9999");
+
         if (request.Headcount is < 1 or > 1000)
             throw new ArgumentException("Численность бригады должна быть от 1 до 1000 человек");
 
@@ -134,6 +147,7 @@ public class BrigadeService : IBrigadeService
             Id = brigade.Id,
             Name = brigade.Name,
             Description = brigade.Description,
+            SortOrder = brigade.SortOrder,
             IsActive = brigade.IsActive,
             Headcount = brigade.Headcount,
             ShiftMinutes = brigade.ShiftMinutes,

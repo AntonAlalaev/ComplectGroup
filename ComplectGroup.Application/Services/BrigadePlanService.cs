@@ -45,7 +45,11 @@ public class BrigadePlanService : IBrigadePlanService
 
         var result = new List<BrigadeListItemDto>();
 
-        foreach (var brigade in brigades.Where(b => b.IsActive).OrderBy(b => b.Name))
+        // Сортировка: без номера — в начале (по Id), затем по номеру бригады.
+        foreach (var brigade in brigades.Where(b => b.IsActive)
+                     .OrderBy(b => b.SortOrder.HasValue ? 1 : 0)
+                     .ThenBy(b => b.SortOrder ?? 0)
+                     .ThenBy(b => b.Id))
         {
             var operations = relevantPlans
                 .SelectMany(p => p.Items)

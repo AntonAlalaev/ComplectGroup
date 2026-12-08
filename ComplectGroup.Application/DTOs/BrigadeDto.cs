@@ -11,6 +11,11 @@ public class BrigadeDto
 
     public string? Description { get; set; }
 
+    /// <summary>
+    /// Номер бригады для сортировки в формах и балансировке.
+    /// </summary>
+    public int? SortOrder { get; set; }
+
     public bool IsActive { get; set; }
 
     /// <summary>
