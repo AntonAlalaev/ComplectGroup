@@ -1,5 +1,7 @@
 @{
-    ViewData["Title"] = "Балансировка производства";
+    var mode = ViewBag.Mode as string ?? "brigades";
+    var byBrigade = mode != "operations";
+    ViewData["Title"] = byBrigade ? "Балансировка по переделам" : "Балансировка по операциям";
     var today = DateTime.Today;
     var monday = today.AddDays(-(((int)today.DayOfWeek + 6) % 7));
     var sunday = monday.AddDays(6);
@@ -8,10 +10,40 @@
 <div class="container-fluid mt-4">
     <div class="d-flex justify-content-between align-items-center mb-3">
         <div>
-            <h1 class="mb-0">📊 Балансировка производства</h1>
-            <div class="text-muted small">Ручное распределение потребности по позициям плана</div>
+            <h1 class="mb-0">
+                @if (byBrigade)
+                {
+                    <text>⚖ Балансировка по переделам</text>
+                }
+                else
+                {
+                    <text>⚖ Балансировка по операциям</text>
+                }
+            </h1>
+            <div class="text-muted small">
+                @if (byBrigade)
+                {
+                    <text>Колонка на каждую бригаду-передел, трудоёмкость суммируется по всем операциям передела. Все бригады видны сразу.</text>
+                }
+                else
+                {
+                    <text>Ручное распределение потребности по позициям плана в разрезе операций</text>
+                }
+            </div>
         </div>
-        <a asp-controller="ProductionPlans" asp-action="Index" class="btn btn-outline-secondary">К планам</a>
+        <div class="d-flex gap-2">
+            @if (byBrigade)
+            {
+                <a asp-action="Index" asp-route-mode="operations" class="btn btn-outline-secondary"
+                   title="Старый вид: колонки по группам операций">По операциям →</a>
+            }
+            else
+            {
+                <a asp-action="Index" asp-route-mode="brigades" class="btn btn-outline-secondary"
+                   title="Колонки по бригадам-переделам">По переделам →</a>
+            }
+            <a asp-controller="ProductionPlans" asp-action="Index" class="btn btn-outline-secondary">К планам</a>
+        </div>
     </div>
 
     <div class="card mb-3">
@@ -48,8 +80,14 @@
                 </div>
                 <div class="col-md-3">
                     <label class="form-label" for="filterGroups">Переделы (колонки)</label>
-                    <select id="filterGroups" class="form-select" multiple size="6"></select>
-                    <div class="form-text">Пусто — все переделы.</div>
+                    <select id="filterGroups" class="form-select" multiple size="6"
+                            @(byBrigade ? "disabled" : "")>
+                    </select>
+                    <div class="form-text">
+                        @(byBrigade
+                            ? "В режиме «по переделам» видны все бригады."
+                            : "Пусто — все переделы.")
+                    </div>
                 </div>
                 <div class="col-md-2 d-flex flex-column justify-content-end">
                     <div class="form-check mb-3">
@@ -136,10 +174,12 @@
 @section Scripts {
 <script>
     (function () {
+        const byBrigade = @(byBrigade ? "true" : "false");
+
         const state = {
             result: null,
             quantities: new Map(),
-            storageKey: 'balancing-quantities-v1'
+            storageKey: byBrigade ? 'balancing-quantities-brigades-v1' : 'balancing-quantities-v1'
         };
 
         class NaturalText {
@@ -228,7 +268,8 @@
                 shippingTo: document.getElementById('shippingTo').value || null,
                 complectationIds: selectedValues('filterComplectations'),
                 chapterIds: selectedValues('filterChapters'),
-                operationGroupIds: selectedValues('filterGroups'),
+                operationGroupIds: byBrigade ? [] : selectedValues('filterGroups'),
+                byBrigade: byBrigade,
                 onlyDeficit: document.getElementById('onlyDeficit').checked
             };
         }
@@ -259,7 +300,9 @@
                     c.number + ' · ' + formatDate(c.shippingDate) + (c.customer ? ' · ' + c.customer : ''),
                     true);
                 fillSelect('filterChapters', state.result.chapters, c => c.name, true);
-                fillSelect('filterGroups', state.result.operationGroups, g => g.name, true);
+                if (!byBrigade) {
+                    fillSelect('filterGroups', state.result.operationGroups, g => g.name, true);
+                }
 
                 render();
             } catch (e) {

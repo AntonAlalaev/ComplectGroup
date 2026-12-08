@@ -26,6 +26,13 @@ public class BalanceFilterDto
     /// <summary>Выбранные переделы для отображения колонок. Пусто — все.</summary>
     public List<int> OperationGroupIds { get; set; } = new();
 
+    /// <summary>
+    /// Режим колонок: false — по переделам (группы операций, как раньше),
+    /// true — по бригадам: колонка на каждую бригаду-передел, трудоёмкость
+    /// суммируется по всем операциям бригады, видны все бригады.
+    /// </summary>
+    public bool ByBrigade { get; set; }
+
     /// <summary>Оставлять только строки с дефицитом.</summary>
     public bool OnlyDeficit { get; set; }
 }

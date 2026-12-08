@@ -69,13 +69,22 @@ public class BalancingFormTests : IAsyncLifetime
 
         await LoginAsAdminAsync();
 
+        // По умолчанию — режим «по переделам» (колонки = бригады).
         var page = await _client.GetAsync("/Balancing");
         Assert.Equal(HttpStatusCode.OK, page.StatusCode);
 
         var html = await page.Content.ReadAsStringAsync();
-        Assert.Contains("Балансировка производства", html);
+        Assert.Contains("Балансировка по переделам", html);
         Assert.Contains("Только дефицитные позиции", html);
         Assert.Contains("Создать план", html);
+
+        // Режим «по операциям» доступен по явному параметру.
+        var operationsPage = await _client.GetAsync("/Balancing?mode=operations");
+        Assert.Equal(HttpStatusCode.OK, operationsPage.StatusCode);
+
+        var operationsHtml = await operationsPage.Content.ReadAsStringAsync();
+        Assert.Contains("Балансировка по операциям", operationsHtml);
+        Assert.Contains("Создать план", operationsHtml);
     }
 
     [Fact]

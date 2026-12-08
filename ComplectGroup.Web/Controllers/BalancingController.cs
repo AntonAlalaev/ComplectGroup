@@ -22,9 +22,15 @@ public class BalancingController : Controller
         _logger = logger;
     }
 
+    /// <summary>
+    /// Форма балансировки.
+    /// mode = "brigades"  — балансировка по переделам (колонка на каждую бригаду);
+    /// mode = "operations" — балансировка по операциям (группы операций, как раньше).
+    /// </summary>
     [HttpGet]
-    public IActionResult Index()
+    public IActionResult Index(string mode = "brigades")
     {
+        ViewBag.Mode = mode == "operations" ? "operations" : "brigades";
         return View();
     }
 

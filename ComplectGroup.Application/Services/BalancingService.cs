@@ -14,6 +14,12 @@ public class BalancingService : IBalancingService
 {
     private const string NoGroupName = "Без передела";
 
+    /// <summary>Идентификатор виртуальной группы в режиме «по бригадам».</summary>
+    private const int BalancingByBrigadeGroupId = -1;
+
+    /// <summary>Название виртуальной группы в режиме «по бригадам».</summary>
+    private const string BrigadesGroupName = "Бригады (переделы)";
+
     private readonly IComplectationRepository _complectationRepository;
     private readonly IShippingTransactionRepository _shippingRepository;
     private readonly IWarehouseItemRepository _warehouseRepository;
@@ -172,7 +178,8 @@ public class BalancingService : IBalancingService
             .GroupBy(o => o.PartId)
             .ToDictionary(g => g.Key, g => g.ToList());
 
-        // Колонки: передел + бригада.
+        // Колонки: передел + бригада. В режиме «по бригадам» ключ не зависит
+        // от группы — трудоёмкость всех операций бригады суммируется.
         var columnKeys = new Dictionary<(int GroupId, int BrigadeId), (string GroupName, string BrigadeName, int BrigadeId)>();
         var normByPartColumn = new Dictionary<int, Dictionary<(int GroupId, int BrigadeId), decimal>>();
 
@@ -188,10 +195,12 @@ public class BalancingService : IBalancingService
 
             foreach (var op in partOperations)
             {
-                var groupId = ResolveGroupId(op);
-                var groupName = op.OperationType?.OperationGroup?.Name
-                                ?? op.Brigade?.OperationGroup?.Name
-                                ?? (groupId == 0 ? NoGroupName : $"Передел #{groupId}");
+                var groupId = filter.ByBrigade ? BalancingByBrigadeGroupId : ResolveGroupId(op);
+                var groupName = filter.ByBrigade
+                    ? BrigadesGroupName
+                    : (op.OperationType?.OperationGroup?.Name
+                        ?? op.Brigade?.OperationGroup?.Name
+                        ?? (groupId == 0 ? NoGroupName : $"Передел #{groupId}"));
                 var brigadeName = op.Brigade?.Name ?? $"Бригада #{op.BrigadeId}";
                 var key = (groupId, op.BrigadeId);
 
@@ -213,33 +222,30 @@ public class BalancingService : IBalancingService
         var workingDays = CountWorkingDays(periodStart, periodEnd, 5);
 
         var groups = new List<BalanceGroupDto>();
-        foreach (var group in columnKeys
-                     .GroupBy(kv => kv.Key.GroupId)
-                     .OrderBy(g => g.First().Value.GroupName, StringComparer.CurrentCulture))
+
+        if (filter.ByBrigade)
         {
+            // Режим «по переделам»: колонка на каждую бригаду справочника,
+            // в том числе без операций в выбранных строках — все переделы видны сразу.
             var groupDto = new BalanceGroupDto
             {
-                OperationGroupId = group.Key,
-                OperationGroupName = group.First().Value.GroupName
+                OperationGroupId = BalancingByBrigadeGroupId,
+                OperationGroupName = BrigadesGroupName
             };
 
-            var seenBrigades = new HashSet<int>();
-
-            foreach (var column in group.OrderBy(c => c.Value.BrigadeName, StringComparer.CurrentCulture))
+            foreach (var brigade in brigades
+                         .OrderBy(b => b.Name, StringComparer.CurrentCulture))
             {
-                var brigadeId = column.Key.BrigadeId;
-                brigadeById.TryGetValue(brigadeId, out var brigade);
-
                 var columnDto = new BalanceColumnDto
                 {
-                    OperationGroupId = group.Key,
+                    OperationGroupId = BalancingByBrigadeGroupId,
                     OperationGroupName = groupDto.OperationGroupName,
-                    BrigadeId = brigadeId,
-                    BrigadeName = column.Value.BrigadeName,
-                    Headcount = brigade?.Headcount ?? 1,
-                    ShiftMinutes = brigade?.ShiftMinutes ?? 480,
-                    ShiftsPerDay = brigade?.ShiftsPerDay ?? 1,
-                    WorkingDaysPerWeek = brigade?.WorkingDaysPerWeek ?? 5
+                    BrigadeId = brigade.Id,
+                    BrigadeName = brigade.Name,
+                    Headcount = brigade.Headcount,
+                    ShiftMinutes = brigade.ShiftMinutes,
+                    ShiftsPerDay = brigade.ShiftsPerDay,
+                    WorkingDaysPerWeek = brigade.WorkingDaysPerWeek
                 };
 
                 var brigadeWorkingDays = CountWorkingDays(
@@ -251,16 +257,63 @@ public class BalancingService : IBalancingService
                                         * Math.Max(1, columnDto.Headcount);
 
                 groupDto.Columns.Add(columnDto);
-
-                if (seenBrigades.Add(brigadeId))
-                    groupDto.FundMinutes += columnDto.FundMinutes;
+                groupDto.FundMinutes += columnDto.FundMinutes;
             }
 
             groups.Add(groupDto);
         }
+        else
+        {
+            foreach (var group in columnKeys
+                         .GroupBy(kv => kv.Key.GroupId)
+                         .OrderBy(g => g.First().Value.GroupName, StringComparer.CurrentCulture))
+            {
+                var groupDto = new BalanceGroupDto
+                {
+                    OperationGroupId = group.Key,
+                    OperationGroupName = group.First().Value.GroupName
+                };
 
-        // 8. Фильтр видимости переделов.
-        if (filter.OperationGroupIds.Count > 0)
+                var seenBrigades = new HashSet<int>();
+
+                foreach (var column in group.OrderBy(c => c.Value.BrigadeName, StringComparer.CurrentCulture))
+                {
+                    var brigadeId = column.Key.BrigadeId;
+                    brigadeById.TryGetValue(brigadeId, out var brigade);
+
+                    var columnDto = new BalanceColumnDto
+                    {
+                        OperationGroupId = group.Key,
+                        OperationGroupName = groupDto.OperationGroupName,
+                        BrigadeId = brigadeId,
+                        BrigadeName = column.Value.BrigadeName,
+                        Headcount = brigade?.Headcount ?? 1,
+                        ShiftMinutes = brigade?.ShiftMinutes ?? 480,
+                        ShiftsPerDay = brigade?.ShiftsPerDay ?? 1,
+                        WorkingDaysPerWeek = brigade?.WorkingDaysPerWeek ?? 5
+                    };
+
+                    var brigadeWorkingDays = CountWorkingDays(
+                        periodStart, periodEnd, columnDto.WorkingDaysPerWeek);
+
+                    columnDto.FundMinutes = columnDto.ShiftMinutes
+                                            * columnDto.ShiftsPerDay
+                                            * brigadeWorkingDays
+                                            * Math.Max(1, columnDto.Headcount);
+
+                    groupDto.Columns.Add(columnDto);
+
+                    if (seenBrigades.Add(brigadeId))
+                        groupDto.FundMinutes += columnDto.FundMinutes;
+                }
+
+                groups.Add(groupDto);
+            }
+        }
+
+        // 8. Фильтр видимости переделов — только в режиме «по операциям»;
+        //    в режиме «по бригадам» всегда показываются все бригады.
+        if (!filter.ByBrigade && filter.OperationGroupIds.Count > 0)
         {
             var groupsFilter = filter.OperationGroupIds.ToHashSet();
             groups = groups.Where(g => groupsFilter.Contains(g.OperationGroupId)).ToList();
