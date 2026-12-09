@@ -337,6 +337,11 @@
                                     <td>
                                         @if ((Model.StatusCode == 1 || Model.StatusCode == 2) && (op.StatusCode == 0 || op.StatusCode == 1))
                                         {
+                                            var canReportHere = (bool)(ViewBag.CanReportAll ?? true)
+                                                || ((List<int>)ViewBag.ReportableBrigadeIds)?.Contains(op.BrigadeId) == true;
+                                            var canManagePlans = User.HasClaim("Permission", "CanManagePlans");
+                                            if (canReportHere)
+                                            {
                                             <form method="post" asp-action="AddProgress" class="d-inline-flex flex-wrap gap-1 align-items-center">
                                                 @Html.AntiForgeryToken()
                                                 <input type="hidden" name="planId" value="@Model.Id" />
@@ -347,6 +352,9 @@
                                                 <input type="text" name="notes" placeholder="примечание" class="form-control form-control-sm" style="width:120px;" />
                                                 <button type="submit" class="btn btn-sm btn-success">+ Внести</button>
                                             </form>
+                                            }
+                                            if (canManagePlans)
+                                            {
                                             <form method="post" asp-action="SkipOperation" class="d-inline-flex gap-1 mt-1">
                                                 @Html.AntiForgeryToken()
                                                 <input type="hidden" name="planId" value="@Model.Id" />
@@ -354,6 +362,11 @@
                                                 <input type="text" name="reason" placeholder="Причина" class="form-control form-control-sm" style="width:120px;" />
                                                 <button type="submit" class="btn btn-sm btn-warning">Пропустить</button>
                                             </form>
+                                            }
+                                            if (!canReportHere && !canManagePlans)
+                                            {
+                                                <span class="text-muted small">—</span>
+                                            }
                                         }
                                     </td>
                                 </tr>

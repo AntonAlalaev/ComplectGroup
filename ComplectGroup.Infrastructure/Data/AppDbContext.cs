@@ -59,6 +59,11 @@ public class AppDbContext : IdentityDbContext<ApplicationUser, ApplicationRole, 
     public DbSet<PartOperation> PartOperations { get; set; } = null!;
 
     /// <summary>
+    /// Гранты прав пользователей (permissions, в т.ч. с привязкой к бригаде)
+    /// </summary>
+    public DbSet<UserPermissionGrant> UserPermissionGrants { get; set; } = null!;
+
+    /// <summary>
     /// Таблица "Производственные планы"
     /// </summary>
     public DbSet<ProductionPlan> ProductionPlans { get; set; } = null!;
@@ -123,6 +128,18 @@ public class AppDbContext : IdentityDbContext<ApplicationUser, ApplicationRole, 
     protected override void OnModelCreating(ModelBuilder modelBuilder)
     {
         base.OnModelCreating(modelBuilder);
+
+        // ===== Конфигурация UserPermissionGrant =====
+        modelBuilder.Entity<UserPermissionGrant>(entity =>
+        {
+            entity.HasKey(e => e.Id);
+            entity.Property(e => e.Permission)
+                .IsRequired()
+                .HasMaxLength(100);
+            entity.HasIndex(e => new { e.UserId, e.Permission, e.BrigadeId })
+                .HasDatabaseName("IX_UserPermissionGrants_User_Permission_Brigade");
+            entity.ToTable("UserPermissionGrants");
+        });
 
         // ===== Конфигурация Chapter =====
         modelBuilder.Entity<Chapter>(entity =>

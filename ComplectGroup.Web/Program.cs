@@ -139,6 +139,29 @@ builder.Services.AddAuthorization(options =>
     options.AddPolicy("CanManageChapters", policy =>
         policy.RequireClaim("Permission", "CanManageChapters"));
 
+    // ===== ПЛАНИРОВАНИЕ И ПРОИЗВОДСТВО =====
+
+    // Создание и редактирование планов производства
+    options.AddPolicy("CanManagePlans", policy =>
+        policy.RequireClaim("Permission", "CanManagePlans"));
+
+    // Нормы и маршруты деталей (ввод и редактирование норм)
+    options.AddPolicy("CanManageNorms", policy =>
+        policy.RequireClaim("Permission", "CanManageNorms"));
+
+    // Управление бригадами (справочник)
+    options.AddPolicy("CanManageBrigades", policy =>
+        policy.RequireClaim("Permission", "CanManageBrigades"));
+
+    // Управление типами и группами операций (переделами)
+    options.AddPolicy("CanManageOperationGroups", policy =>
+        policy.RequireClaim("Permission", "CanManageOperationGroups"));
+
+    // Фиксация сдачи (выработки) — базовое наличие права;
+    // доступ к конкретной бригаде проверяется на уровне действия контроллера.
+    options.AddPolicy("CanReportProgress", policy =>
+        policy.RequireClaim("Permission", "CanReportProgress"));
+
     // ===== РОЛЕВЫЕ ПОЛИТИКИ (для обратной совместимости) =====
 
     // Администратор - полный доступ
@@ -171,6 +194,7 @@ builder.Services.AddScoped<IWarehouseService, WarehouseService>();
 builder.Services.AddScoped<ICorrectionService, CorrectionService>();
 
 // Сервис прав (permissions)
+builder.Services.AddScoped<PermissionService>();
 builder.Services.AddScoped<IPermissionService, PermissionService>();
 
 // Нормирование (бригады, операции, маршруты деталей)

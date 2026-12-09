@@ -57,6 +57,7 @@ public class BalancingController : Controller
     /// Создание производственного плана из введённых количеств.
     /// </summary>
     [HttpPost]
+    [Authorize(Policy = "CanManagePlans")]
     [ValidateAntiForgeryToken]
     public async Task<IActionResult> Save([FromBody] BalanceSaveRequest request, CancellationToken cancellationToken)
     {

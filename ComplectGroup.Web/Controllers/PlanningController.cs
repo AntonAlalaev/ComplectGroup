@@ -132,7 +132,7 @@ public class PlanningController : Controller
     }
 
     [HttpGet]
-    [Authorize(Policy = "CanManageParts")]
+    [Authorize(Policy = "CanManageBrigades")]
     public async Task<IActionResult> CreateBrigade(CancellationToken cancellationToken)
     {
         var model = new BrigadeFormViewModel { IsActive = true };
@@ -141,7 +141,7 @@ public class PlanningController : Controller
     }
 
     [HttpPost]
-    [Authorize(Policy = "CanManageParts")]
+    [Authorize(Policy = "CanManageBrigades")]
     [ValidateAntiForgeryToken]
     public async Task<IActionResult> CreateBrigade(BrigadeFormViewModel model, CancellationToken cancellationToken)
     {
@@ -173,7 +173,7 @@ public class PlanningController : Controller
     }
 
     [HttpGet]
-    [Authorize(Policy = "CanManageParts")]
+    [Authorize(Policy = "CanManageBrigades")]
     public async Task<IActionResult> EditBrigade(int id, CancellationToken cancellationToken)
     {
         try
@@ -209,7 +209,7 @@ public class PlanningController : Controller
     }
 
     [HttpPost]
-    [Authorize(Policy = "CanManageParts")]
+    [Authorize(Policy = "CanManageBrigades")]
     [ValidateAntiForgeryToken]
     public async Task<IActionResult> EditBrigade(BrigadeFormViewModel model, CancellationToken cancellationToken)
     {
@@ -241,7 +241,7 @@ public class PlanningController : Controller
     }
 
     [HttpPost]
-    [Authorize(Policy = "CanManageParts")]
+    [Authorize(Policy = "CanManageBrigades")]
     [ValidateAntiForgeryToken]
     public async Task<IActionResult> DeleteBrigade(int id, CancellationToken cancellationToken)
     {
@@ -276,7 +276,7 @@ public class PlanningController : Controller
     }
 
     [HttpGet]
-    [Authorize(Policy = "CanManageParts")]
+    [Authorize(Policy = "CanManageOperationGroups")]
     public async Task<IActionResult> CreateOperationType(CancellationToken cancellationToken)
     {
         var model = new OperationTypeFormViewModel();
@@ -285,7 +285,7 @@ public class PlanningController : Controller
     }
 
     [HttpPost]
-    [Authorize(Policy = "CanManageParts")]
+    [Authorize(Policy = "CanManageOperationGroups")]
     [ValidateAntiForgeryToken]
     public async Task<IActionResult> CreateOperationType(OperationTypeFormViewModel model, CancellationToken cancellationToken)
     {
@@ -317,7 +317,7 @@ public class PlanningController : Controller
     }
 
     [HttpGet]
-    [Authorize(Policy = "CanManageParts")]
+    [Authorize(Policy = "CanManageOperationGroups")]
     public async Task<IActionResult> EditOperationType(int id, CancellationToken cancellationToken)
     {
         try
@@ -348,7 +348,7 @@ public class PlanningController : Controller
     }
 
     [HttpPost]
-    [Authorize(Policy = "CanManageParts")]
+    [Authorize(Policy = "CanManageOperationGroups")]
     [ValidateAntiForgeryToken]
     public async Task<IActionResult> EditOperationType(OperationTypeFormViewModel model, CancellationToken cancellationToken)
     {
@@ -380,7 +380,7 @@ public class PlanningController : Controller
     }
 
     [HttpPost]
-    [Authorize(Policy = "CanManageParts")]
+    [Authorize(Policy = "CanManageOperationGroups")]
     [ValidateAntiForgeryToken]
     public async Task<IActionResult> DeleteOperationType(int id, CancellationToken cancellationToken)
     {
@@ -424,14 +424,14 @@ public class PlanningController : Controller
     }
 
     [HttpGet]
-    [Authorize(Policy = "CanManageParts")]
+    [Authorize(Policy = "CanManageOperationGroups")]
     public IActionResult CreateOperationGroup()
     {
         return View("OperationGroupForm", new OperationGroupFormViewModel());
     }
 
     [HttpPost]
-    [Authorize(Policy = "CanManageParts")]
+    [Authorize(Policy = "CanManageOperationGroups")]
     [ValidateAntiForgeryToken]
     public async Task<IActionResult> CreateOperationGroup(OperationGroupFormViewModel model, CancellationToken cancellationToken)
     {
@@ -458,7 +458,7 @@ public class PlanningController : Controller
     }
 
     [HttpGet]
-    [Authorize(Policy = "CanManageParts")]
+    [Authorize(Policy = "CanManageOperationGroups")]
     public async Task<IActionResult> EditOperationGroup(int id, CancellationToken cancellationToken)
     {
         try
@@ -486,7 +486,7 @@ public class PlanningController : Controller
     }
 
     [HttpPost]
-    [Authorize(Policy = "CanManageParts")]
+    [Authorize(Policy = "CanManageOperationGroups")]
     [ValidateAntiForgeryToken]
     public async Task<IActionResult> EditOperationGroup(OperationGroupFormViewModel model, CancellationToken cancellationToken)
     {
@@ -513,7 +513,7 @@ public class PlanningController : Controller
     }
 
     [HttpPost]
-    [Authorize(Policy = "CanManageParts")]
+    [Authorize(Policy = "CanManageOperationGroups")]
     [ValidateAntiForgeryToken]
     public async Task<IActionResult> DeleteOperationGroup(int id, CancellationToken cancellationToken)
     {
@@ -617,7 +617,7 @@ public class PlanningController : Controller
     }
 
     [HttpGet]
-    [Authorize(Policy = "CanManageParts")]
+    [Authorize(Policy = "CanManageNorms")]
     public async Task<IActionResult> CreatePartOperation(int partId, CancellationToken cancellationToken)
     {
         try
@@ -652,7 +652,7 @@ public class PlanningController : Controller
     }
 
     [HttpPost]
-    [Authorize(Policy = "CanManageParts")]
+    [Authorize(Policy = "CanManageNorms")]
     [ValidateAntiForgeryToken]
     public async Task<IActionResult> CreatePartOperation(
         PartOperationFormViewModel model,
@@ -686,7 +686,7 @@ public class PlanningController : Controller
     }
 
     [HttpGet]
-    [Authorize(Policy = "CanManageParts")]
+    [Authorize(Policy = "CanManageNorms")]
     public async Task<IActionResult> EditPartOperation(int id, CancellationToken cancellationToken)
     {
         try
@@ -724,7 +724,7 @@ public class PlanningController : Controller
     }
 
     [HttpPost]
-    [Authorize(Policy = "CanManageParts")]
+    [Authorize(Policy = "CanManageNorms")]
     [ValidateAntiForgeryToken]
     public async Task<IActionResult> EditPartOperation(
         PartOperationFormViewModel model,
@@ -758,7 +758,7 @@ public class PlanningController : Controller
     }
 
     [HttpPost]
-    [Authorize(Policy = "CanManageParts")]
+    [Authorize(Policy = "CanManageNorms")]
     [ValidateAntiForgeryToken]
     public async Task<IActionResult> DeletePartOperation(int id, CancellationToken cancellationToken)
     {

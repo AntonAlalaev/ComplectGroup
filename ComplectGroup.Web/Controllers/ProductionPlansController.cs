@@ -1,6 +1,7 @@
 using ComplectGroup.Application.DTOs;
 using ComplectGroup.Application.Interfaces;
 using ComplectGroup.Infrastructure.Identity;
+using ComplectGroup.Infrastructure.Services;
 using ComplectGroup.Web.ModelBinders;
 using ComplectGroup.Web.Models;
 using Microsoft.AspNetCore.Authorization;
@@ -16,6 +17,7 @@ public class ProductionPlansController : Controller
     private readonly IPartOperationService _partOperationService;
     private readonly IPartService _partService;
     private readonly IChapterService _chapterService;
+    private readonly IPermissionService _permissionService;
     private readonly UserManager<ApplicationUser> _userManager;
     private readonly ILogger<ProductionPlansController> _logger;
 
@@ -24,6 +26,7 @@ public class ProductionPlansController : Controller
         IPartOperationService partOperationService,
         IPartService partService,
         IChapterService chapterService,
+        IPermissionService permissionService,
         UserManager<ApplicationUser> userManager,
         ILogger<ProductionPlansController> logger)
     {
@@ -31,6 +34,7 @@ public class ProductionPlansController : Controller
         _partOperationService = partOperationService;
         _partService = partService;
         _chapterService = chapterService;
+        _permissionService = permissionService;
         _userManager = userManager;
         _logger = logger;
     }
@@ -65,6 +69,7 @@ public class ProductionPlansController : Controller
 
     [HttpPost]
     [ValidateAntiForgeryToken]
+    [Authorize(Policy = "CanManagePlans")]
     public async Task<IActionResult> Create(
         DateTime periodStart,
         DateTime periodEnd,
@@ -99,6 +104,16 @@ public class ProductionPlansController : Controller
     {
         try
         {
+            // Для скрытия форм ввода выработки: какие бригады доступны пользователю.
+            var userId = _userManager.GetUserId(User);
+            List<int>? accessible = null;
+            if (!string.IsNullOrEmpty(userId) && Guid.TryParse(userId, out var userGuid))
+            {
+                accessible = await _permissionService.GetAccessibleBrigadeIdsAsync(
+                    userGuid, PermissionService.CanReportProgressPermission, cancellationToken);
+            }
+            ViewBag.CanReportAll = accessible == null;
+            ViewBag.ReportableBrigadeIds = accessible ?? new List<int>();
             var plan = await _planService.GetByIdAsync(id, cancellationToken);
             ViewBag.Parts = await _partService.GetAllAsync(cancellationToken);
             ViewBag.PartSummaries = await _partOperationService.GetPartSummariesAsync(chapterId, search, cancellationToken);
@@ -122,6 +137,7 @@ public class ProductionPlansController : Controller
 
     [HttpPost]
     [ValidateAntiForgeryToken]
+    [Authorize(Policy = "CanManagePlans")]
     public async Task<IActionResult> AddItem(
         int planId,
         int partId,
@@ -145,6 +161,7 @@ public class ProductionPlansController : Controller
 
     [HttpPost]
     [ValidateAntiForgeryToken]
+    [Authorize(Policy = "CanManagePlans")]
     public async Task<IActionResult> SaveItems(
         int planId,
         List<int> selectedPartIds,
@@ -167,6 +184,7 @@ public class ProductionPlansController : Controller
 
     [HttpPost]
     [ValidateAntiForgeryToken]
+    [Authorize(Policy = "CanManagePlans")]
     public async Task<IActionResult> RemoveItem(int planId, int itemId, CancellationToken cancellationToken)
     {
         try
@@ -185,6 +203,7 @@ public class ProductionPlansController : Controller
 
     [HttpPost]
     [ValidateAntiForgeryToken]
+    [Authorize(Policy = "CanManagePlans")]
     public async Task<IActionResult> Approve(int planId, CancellationToken cancellationToken)
     {
         try
@@ -203,6 +222,7 @@ public class ProductionPlansController : Controller
 
     [HttpPost]
     [ValidateAntiForgeryToken]
+    [Authorize(Policy = "CanManagePlans")]
     public async Task<IActionResult> Start(int planId, CancellationToken cancellationToken)
     {
         try
@@ -297,6 +317,7 @@ public class ProductionPlansController : Controller
 
     [HttpPost]
     [ValidateAntiForgeryToken]
+    [Authorize(Policy = "CanManagePlans")]
     public async Task<IActionResult> Close(int planId, bool allowIncomplete, CancellationToken cancellationToken)
     {
         try
@@ -321,6 +342,7 @@ public class ProductionPlansController : Controller
 
     [HttpPost]
     [ValidateAntiForgeryToken]
+    [Authorize(Policy = "CanManagePlans")]
     public async Task<IActionResult> SetItemPriority(
         int planId,
         int itemId,
@@ -343,6 +365,7 @@ public class ProductionPlansController : Controller
 
     [HttpPost]
     [ValidateAntiForgeryToken]
+    [Authorize(Policy = "CanManagePlans")]
     public async Task<IActionResult> CreateRemaining(
         int planId,
         DateTime periodStart,
@@ -379,6 +402,12 @@ public class ProductionPlansController : Controller
         string? returnUrl,
         CancellationToken cancellationToken)
     {
+        if (!await HasBrigadeAccessAsync(planId, operationId, cancellationToken))
+        {
+            TempData["Error"] = "Нет права фиксировать сдачу по этой бригаде";
+            return Forbid();
+        }
+
         try
         {
             var userId = _userManager.GetUserId(User) ?? string.Empty;
@@ -403,8 +432,38 @@ public class ProductionPlansController : Controller
         return RedirectToAction(nameof(Details), new { id = planId });
     }
 
+    /// <summary>
+    /// Есть ли у пользователя право CanReportProgress на бригаду операции.
+    /// </summary>
+    private async Task<bool> HasBrigadeAccessAsync(int planId, int operationId, CancellationToken cancellationToken)
+    {
+        var userId = _userManager.GetUserId(User);
+        if (string.IsNullOrEmpty(userId) || !Guid.TryParse(userId, out var userGuid))
+            return false;
+
+        int? brigadeId = null;
+        try
+        {
+            var plan = await _planService.GetByIdAsync(planId, cancellationToken);
+            brigadeId = plan?.Items
+                .SelectMany(i => i.PlannedOperations)
+                .FirstOrDefault(o => o.Id == operationId)?.BrigadeId;
+        }
+        catch
+        {
+            // ignore
+        }
+
+        if (!brigadeId.HasValue)
+            return false;
+
+        return await _permissionService.CanAccessBrigadeAsync(
+            userGuid, PermissionService.CanReportProgressPermission, brigadeId.Value, cancellationToken);
+    }
+
     [HttpPost]
     [ValidateAntiForgeryToken]
+    [Authorize(Policy = "CanManagePlans")]
     public async Task<IActionResult> SkipOperation(
         int planId,
         int operationId,
@@ -431,6 +490,17 @@ public class ProductionPlansController : Controller
     {
         try
         {
+            // Для скрытия форм ввода выработки: какие бригады доступны пользователю.
+            var userId = _userManager.GetUserId(User);
+            List<int>? accessible = null;
+            if (!string.IsNullOrEmpty(userId) && Guid.TryParse(userId, out var userGuid))
+            {
+                accessible = await _permissionService.GetAccessibleBrigadeIdsAsync(
+                    userGuid, PermissionService.CanReportProgressPermission, cancellationToken);
+            }
+            ViewBag.CanReportAll = accessible == null;
+            ViewBag.ReportableBrigadeIds = accessible ?? new List<int>();
+
             return View(await _planService.GetByIdAsync(id, cancellationToken));
         }
         catch (KeyNotFoundException ex)

@@ -23,6 +23,11 @@ namespace ComplectGroup.Infrastructure.Data
             public const string CanDeleteComplectations = "CanDeleteComplectations";
             public const string CanManageParts = "CanManageParts";
             public const string CanManageChapters = "CanManageChapters";
+            public const string CanManagePlans = "CanManagePlans";
+            public const string CanManageNorms = "CanManageNorms";
+            public const string CanManageBrigades = "CanManageBrigades";
+            public const string CanManageOperationGroups = "CanManageOperationGroups";
+            public const string CanReportProgress = "CanReportProgress";
         }
 
         // ===== Права по умолчанию для каждой роли =====
@@ -34,17 +39,18 @@ namespace ComplectGroup.Infrastructure.Data
             // Operator - склад: приход ИЛИ отгрузка (настраивается индивидуально)
             ["Operator"] = new() { Permissions.CanView, Permissions.CanIgnoreComplectations },
 
-            // SeniorOperator - склад + коррективы
+            // SeniorOperator - склад + коррективы + сдача по всем бригадам
             ["SeniorOperator"] = new()
             {
                 Permissions.CanView,
                 Permissions.CanIgnoreComplectations,
                 Permissions.CanReceive,
                 Permissions.CanShip,
-                Permissions.CanCorrect
+                Permissions.CanCorrect,
+                Permissions.CanReportProgress
             },
 
-            // Manager - всё кроме управления справочниками
+            // Manager - планирование и нормы, сдача по всем бригадам
             ["Manager"] = new()
             {
                 Permissions.CanView,
@@ -54,7 +60,12 @@ namespace ComplectGroup.Infrastructure.Data
                 Permissions.CanCorrect,
                 Permissions.CanImportComplectations,
                 Permissions.CanEditComplectations,
-                Permissions.CanDeleteComplectations
+                Permissions.CanDeleteComplectations,
+                Permissions.CanManagePlans,
+                Permissions.CanManageNorms,
+                Permissions.CanManageBrigades,
+                Permissions.CanManageOperationGroups,
+                Permissions.CanReportProgress
             },
 
             // Administrator - полный доступ
@@ -69,7 +80,12 @@ namespace ComplectGroup.Infrastructure.Data
                 Permissions.CanEditComplectations,
                 Permissions.CanDeleteComplectations,
                 Permissions.CanManageParts,
-                Permissions.CanManageChapters
+                Permissions.CanManageChapters,
+                Permissions.CanManagePlans,
+                Permissions.CanManageNorms,
+                Permissions.CanManageBrigades,
+                Permissions.CanManageOperationGroups,
+                Permissions.CanReportProgress
             }
         };
 
@@ -253,9 +269,21 @@ namespace ComplectGroup.Infrastructure.Data
             }
 
             Console.WriteLine("✅ Identity data seeding completed!");
+
+            // Перенос legacy Permission-claims в гранты UserPermissionGrants
+            // (идемпотентно: запускается при каждом старте, добавляет только недостающее).
+            try
+            {
+                var permissionService = serviceProvider.GetRequiredService<IPermissionService>();
+                await permissionService.SyncClaimsToGrantsAsync();
+            }
+            catch (Exception ex)
+            {
+                Console.WriteLine($"⚠️ Не удалось синхронизировать права с грантами: {ex.Message}");
+            }
         }
 
-        private static string GetRoleDescription(string roleName) => roleName switch
+    private static string GetRoleDescription(string roleName) => roleName switch
         {
             "Administrator" => "Полный доступ ко всем функциям системы",
             "Manager" => "Управление комплектациями, загрузка из Excel, складские операции",

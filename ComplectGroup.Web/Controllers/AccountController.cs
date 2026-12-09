@@ -2,6 +2,7 @@
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.AspNetCore.Identity;
 using Microsoft.AspNetCore.Authorization;
+using ComplectGroup.Application.Interfaces;
 using ComplectGroup.Infrastructure.Identity;
 using ComplectGroup.Infrastructure.Services;
 using ComplectGroup.Web.Models.Account;
@@ -21,19 +22,22 @@ public class AccountController : Controller
     private readonly ILogger<AccountController> _logger;
     private readonly IUserManagementService _userManagementService;
     private readonly IPermissionService _permissionService;
+    private readonly IBrigadeService _brigadeService;
 
     public AccountController(
         IUserManagementService userManagementService,
         UserManager<ApplicationUser> userManager,
         SignInManager<ApplicationUser> signInManager,
         ILogger<AccountController> logger,
-        IPermissionService permissionService)
+        IPermissionService permissionService,
+        IBrigadeService brigadeService)
     {
         _userManagementService = userManagementService;
         _userManager = userManager;
         _signInManager = signInManager;
         _logger = logger;
         _permissionService = permissionService;
+        _brigadeService = brigadeService;
     }
 
     // GET: /Account/Login
@@ -432,7 +436,8 @@ public class AccountController : Controller
 
     // GET: /Account/EditPermissions/{id}
     /// <summary>
-    /// Быстрое редактирование прав пользователя (только для администраторов)
+    /// Страница прав доступа пользователя (только для администраторов):
+    /// чекбоксы прав по категориям + бригадные права.
     /// </summary>
     [Authorize(Policy = "RequireAdministrator")]
     public async Task<IActionResult> EditPermissions(Guid id, CancellationToken cancellationToken)
@@ -440,10 +445,38 @@ public class AccountController : Controller
         var user = await _userManagementService.GetUserByIdAsync(id, cancellationToken);
         if (user == null) return NotFound();
 
-        var userPermissions = await _permissionService.GetUserPermissionsAsync(user, cancellationToken);
+        var effective = await _permissionService.GetUserPermissionsAsync(user, cancellationToken);
         var allPermissions = await _permissionService.GetAllPermissionsAsync();
+        var grants = await _permissionService.GetUserGrantsAsync(user.Id, cancellationToken);
 
-        var permissionsByCategory = allPermissions
+        var brigadePermission = allPermissions.FirstOrDefault(p => p.IsBrigadeScoped);
+        var brigadeGrants = grants
+            .Where(g => brigadePermission != null && g.Permission == brigadePermission.Name)
+            .ToList();
+
+        var brigades = await _brigadeService.GetAllAsync(cancellationToken);
+
+        var model = new EditPermissionsViewModel
+        {
+            Id = user.Id.ToString(),
+            Email = user.Email ?? "",
+            FullName = user.FullName ?? "",
+            Role = (await _userManager.GetRolesAsync(user)).FirstOrDefault() ?? "",
+            SelectedPermissions = effective,
+            AllBrigades = brigadeGrants.Any(g => g.BrigadeId == null),
+            Brigades = brigades.Select(b => new BrigadePermissionOption
+            {
+                Id = b.Id,
+                Name = b.Name,
+                Selected = brigadeGrants.Any(g => g.BrigadeId == b.Id)
+            }).ToList(),
+            CurrentBrigadeGrants = brigadeGrants
+                .Select(g => g.BrigadeId == null ? "все бригады" : $"бригада #{g.BrigadeId}")
+                .Distinct()
+                .ToList()
+        };
+
+        model.PermissionsByCategory = allPermissions
             .GroupBy(p => p.Category)
             .ToDictionary(
                 g => g.Key,
@@ -453,48 +486,74 @@ public class AccountController : Controller
                     DisplayName = p.DisplayName,
                     Description = p.Description,
                     Category = p.Category,
-                    IsAssigned = userPermissions.Contains(p.Name)
+                    IsAssigned = effective.Contains(p.Name)
                 }).ToList()
             );
 
-        var model = new UserWithPermissionsViewModel
-        {
-            Id = user.Id.ToString(),
-            Email = user.Email ?? "",
-            FullName = user.FullName ?? "",
-            SelectedPermissions = userPermissions,
-            PermissionsByCategory = permissionsByCategory
-        };
-
-        return PartialView("_EditPermissionsModal", model);
+        return View(model);
     }
 
     // POST: /Account/EditPermissions
     /// <summary>
-    /// Сохранение изменений прав пользователя (только для администраторов)
+    /// Сохранение прав пользователя (только для администраторов).
+    /// Плоские права — чекбоксы; бригадное право — «все бригады» и/или конкретные бригады.
     /// </summary>
     [Authorize(Policy = "RequireAdministrator")]
     [HttpPost]
     [ValidateAntiForgeryToken]
-    public async Task<IActionResult> EditPermissions(UserWithPermissionsViewModel model, CancellationToken cancellationToken)
+    public async Task<IActionResult> EditPermissions(
+        string id,
+        List<string>? selectedPermissions,
+        bool allBrigades = false,
+        List<int>? selectedBrigades = null,
+        CancellationToken cancellationToken = default)
     {
         try
         {
-            var userId = Guid.Parse(model.Id);
+            var userId = Guid.Parse(id);
             var user = await _userManagementService.GetUserByIdAsync(userId, cancellationToken);
             if (user == null) return NotFound();
 
-            // Обновляем права
-            await _permissionService.SetUserPermissionsAsync(user, model.SelectedPermissions, cancellationToken);
+            var allPermissions = await _permissionService.GetAllPermissionsAsync();
+            var brigadePermission = allPermissions.FirstOrDefault(p => p.IsBrigadeScoped);
+            var wanted = (selectedPermissions ?? new List<string>()).Distinct().ToList();
 
-            TempData["Success"] = $"Права пользователя {model.Email} обновлены";
+            // Собираем гранты: плоские права + бригадное право.
+            var grants = wanted.Select(p => new UserPermissionGrantInfo
+            {
+                Permission = p,
+                BrigadeId = null
+            }).ToList();
+
+            if (brigadePermission != null && wanted.Contains(brigadePermission.Name))
+            {
+                // «Все бригады» — грант без бригады; иначе — по выбранным бригадам.
+                if (!allBrigades && selectedBrigades != null)
+                {
+                    // Убираем плоский грант бригадного права — он означает «все бригады».
+                    grants.RemoveAll(g => g.Permission == brigadePermission.Name);
+
+                    foreach (var brigadeId in selectedBrigades.Distinct())
+                    {
+                        grants.Add(new UserPermissionGrantInfo
+                        {
+                            Permission = brigadePermission.Name,
+                            BrigadeId = brigadeId
+                        });
+                    }
+                }
+            }
+
+            await _permissionService.SetUserGrantsAsync(userId, grants, cancellationToken);
+
+            TempData["Success"] = $"Права пользователя {user.Email} обновлены";
             return RedirectToAction(nameof(Users));
         }
         catch (Exception ex)
         {
-            _logger.LogError(ex, "Ошибка при обновлении прав пользователя {UserId}", model.Id);
-            ModelState.AddModelError(string.Empty, "Ошибка при обновлении: " + ex.Message);
-            return PartialView("_EditPermissionsModal", model);
+            _logger.LogError(ex, "Ошибка при обновлении прав пользователя {UserId}", id);
+            TempData["Error"] = "Ошибка при обновлении прав: " + ex.Message;
+            return RedirectToAction(nameof(Users));
         }
     }
 

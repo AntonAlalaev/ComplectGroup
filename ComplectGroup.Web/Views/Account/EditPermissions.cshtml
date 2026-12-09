@@ -1,0 +1,141 @@
+@model ComplectGroup.Web.Models.Account.EditPermissionsViewModel
+@using ComplectGroup.Infrastructure.Services
+@{
+    ViewData["Title"] = "Права доступа · " + (Model.FullName != "" ? Model.FullName : Model.Email);
+
+    var brigadePermissionName = PermissionService.CanReportProgressPermission;
+    var isAdministrator = Model.Role == "Administrator";
+}
+
+<div class="container mt-4" style="max-width: 900px;">
+    <div class="d-flex justify-content-between align-items-center mb-3">
+        <div>
+            <h1 class="mb-0">🔑 Права доступа</h1>
+            <div class="text-muted">
+                @if (!string.IsNullOrWhiteSpace(Model.FullName))
+                {
+                    <strong>@Model.FullName</strong><text> · </text>
+                }
+                @Model.Email
+                @if (!string.IsNullOrEmpty(Model.Role))
+                {
+                    <text> · </text><span class="badge bg-primary">@Model.Role</span>
+                }
+            </div>
+        </div>
+        <a asp-action="Users" class="btn btn-outline-secondary">← К пользователям</a>
+    </div>
+
+    @if (isAdministrator)
+    {
+        <div class="alert alert-info py-2">
+            У пользователя роль <strong>Administrator</strong> — все права и все бригады предоставляются
+            автоматически, отметки ниже не влияют на доступ (можно задать на будущее, если роль снимут).
+        </div>
+    }
+
+    <form asp-action="EditPermissions" method="post">
+        @Html.AntiForgeryToken()
+        <input type="hidden" name="id" value="@Model.Id" />
+
+        @foreach (var category in Model.PermissionsByCategory)
+        {
+            <div class="card mb-3">
+                <div class="card-header py-2 fw-semibold">@category.Key</div>
+                <div class="card-body py-2">
+                    @foreach (var permission in category.Value)
+                    {
+                        <div class="form-check">
+                            <input class="form-check-input" type="checkbox" id="perm_@permission.Name"
+                                   name="selectedPermissions" value="@permission.Name"
+                                   @(permission.IsAssigned ? "checked" : "") />
+                            <label class="form-check-label" for="perm_@permission.Name">
+                                @permission.DisplayName
+                                @if (permission.IsBrigadeScoped)
+                                {
+                                    <span class="badge bg-warning text-dark ms-1">по бригадам</span>
+                                }
+                            </label>
+                            <div class="form-text mt-0 small text-muted">@permission.Description</div>
+                        </div>
+                    }
+                </div>
+            </div>
+        }
+
+        <div class="card mb-3 border-primary" id="brigadesCard">
+            <div class="card-header py-2 fw-semibold">
+                👷 Бригады для фиксации сдачи (выработки)
+                <span class="badge bg-warning text-dark ms-1">по бригадам</span>
+            </div>
+            <div class="card-body py-2">
+                <div class="small text-muted mb-2">
+                    Кто может вводить выработку и сдавать продукцию за бригады:
+                    бригадир — только своя бригада, мастер — все бригады.
+                    Работает вместе с правом «Фиксация сдачи (выработки)».
+                </div>
+                <div class="form-check">
+                    <input class="form-check-input" type="checkbox" id="allBrigades" name="allBrigades"
+                           value="true" @(Model.AllBrigades ? "checked" : "") />
+                    <label class="form-check-label fw-semibold" for="allBrigades">
+                        🌐 Все бригады
+                    </label>
+                    <div class="form-text mt-0 small text-muted">
+                        Мастер/начальник участка: отмечать сдачу за любую бригаду
+                        (например, если бригадир заболел).
+                    </div>
+                </div>
+                <hr class="my-2" />
+                <div class="small text-muted mb-1">Или отметьте конкретные бригады:</div>
+                <div class="row row-cols-1 row-cols-md-2 g-1">
+                    @foreach (var brigade in Model.Brigades)
+                    {
+                        <div class="col">
+                            <div class="form-check">
+                                <input class="form-check-input brigade-checkbox" type="checkbox"
+                                       id="brigade_@brigade.Id" name="selectedBrigades" value="@brigade.Id"
+                                       @(brigade.Selected ? "checked" : "") />
+                                <label class="form-check-label" for="brigade_@brigade.Id">
+                                    @brigade.Name
+                                </label>
+                            </div>
+                        </div>
+                    }
+                </div>
+                @if (Model.Brigades.Count == 0)
+                {
+                    <div class="text-muted small">Бригад в справочнике нет.</div>
+                }
+            </div>
+        </div>
+
+        <div class="d-flex gap-2 mb-4">
+            <button type="submit" class="btn btn-primary btn-lg">💾 Сохранить права</button>
+            <a asp-action="Users" class="btn btn-outline-secondary btn-lg">Отмена</a>
+        </div>
+    </form>
+</div>
+
+@section Scripts {
+    <script>
+        (function () {
+            const allBrigades = document.getElementById('allBrigades');
+            const brigadeBoxes = document.querySelectorAll('.brigade-checkbox');
+            const permBoxes = document.querySelectorAll('input[name="selectedPermissions"]');
+            const brigadePermName = '@brigadePermissionName';
+
+            function isBrigadePermSelected() {
+                return [...permBoxes].some(b => b.value === brigadePermName && b.checked);
+            }
+
+            function refresh() {
+                const enabled = isBrigadePermSelected();
+                allBrigades.disabled = !enabled;
+                brigadeBoxes.forEach(b => { b.disabled = !enabled; });
+            }
+
+            permBoxes.forEach(b => b.addEventListener('change', refresh));
+            refresh();
+        })();
+    </script>
+}

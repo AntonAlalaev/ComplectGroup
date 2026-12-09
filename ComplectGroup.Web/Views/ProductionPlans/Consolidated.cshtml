@@ -149,7 +149,8 @@
                                                 <span class="badge bg-info" title="@historyTitle">@op.ProgressEntries.Count</span>
                                             }
                                         </div>
-                                        @if (isOpen)
+                                        @if (isOpen && ((bool)(ViewBag.CanReportAll ?? true)
+                                            || ((List<int>)ViewBag.ReportableBrigadeIds)?.Contains(op.BrigadeId) == true))
                                         {
                                             <form id="op-@op.Id" method="post" asp-action="AddProgress" data-progress-form>
                                                 @Html.AntiForgeryToken()

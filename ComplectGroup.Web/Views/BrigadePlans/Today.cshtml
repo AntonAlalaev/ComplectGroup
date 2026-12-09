@@ -3,6 +3,7 @@
     ViewData["Title"] = $"Мой день — {Model.BrigadeName}";
     var today = ViewBag.Today as string ?? DateTime.Today.ToString("yyyy-MM-dd");
     var returnUrl = Url.Action("Today", new { id = Model.BrigadeId });
+    var canReport = (bool)(ViewBag.CanReportThisBrigade ?? true);
 }
 
 <div class="container mt-4">
@@ -83,6 +84,8 @@
                             </div>
                         }
 
+                        @if (canReport)
+                        {
                         <form method="post" asp-action="AddProgress" class="row g-2 align-items-end">
                             @Html.AntiForgeryToken()
                             <input type="hidden" name="planId" value="@op.PlanId" />
@@ -126,6 +129,11 @@
                                     <span class="text-muted small">доступно @op.StockQuantity шт</span>
                                 </div>
                             </form>
+                        }
+                        }
+                        else
+                        {
+                            <div class="small text-muted">Ввод выработки недоступен: нет права на эту бригаду.</div>
                         }
 
                         @if (op.ProgressEntries.Count > 0)

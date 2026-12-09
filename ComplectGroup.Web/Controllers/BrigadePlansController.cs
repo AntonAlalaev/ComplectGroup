@@ -2,6 +2,7 @@ using ComplectGroup.Application.DTOs;
 using ComplectGroup.Application.Interfaces;
 using ComplectGroup.Domain.Entities.Planning;
 using ComplectGroup.Infrastructure.Identity;
+using ComplectGroup.Infrastructure.Services;
 using ComplectGroup.Web.ModelBinders;
 using ComplectGroup.Web.Models;
 using Microsoft.AspNetCore.Authorization;
@@ -13,6 +14,8 @@ namespace ComplectGroup.Web.Controllers;
 /// <summary>
 /// Планы бригад: представление производственного плана по бригаде,
 /// дневная выработка и движение полуфабрикатов между складами бригад.
+/// Ввод выработки и сдача на склад требуют права CanReportProgress
+/// с доступом к соответствующей бригаде (или ко всем).
 /// </summary>
 [Authorize]
 public class BrigadePlansController : Controller
@@ -20,6 +23,7 @@ public class BrigadePlansController : Controller
     private readonly IBrigadePlanService _brigadePlanService;
     private readonly IProductionPlanService _planService;
     private readonly IOperationProgressAuditRepository _auditRepository;
+    private readonly IPermissionService _permissionService;
     private readonly UserManager<ApplicationUser> _userManager;
     private readonly ILogger<BrigadePlansController> _logger;
 
@@ -27,12 +31,14 @@ public class BrigadePlansController : Controller
         IBrigadePlanService brigadePlanService,
         IProductionPlanService planService,
         IOperationProgressAuditRepository auditRepository,
+        IPermissionService permissionService,
         UserManager<ApplicationUser> userManager,
         ILogger<BrigadePlansController> logger)
     {
         _brigadePlanService = brigadePlanService;
         _planService = planService;
         _auditRepository = auditRepository;
+        _permissionService = permissionService;
         _userManager = userManager;
         _logger = logger;
     }
@@ -81,6 +87,7 @@ public class BrigadePlansController : Controller
             ViewBag.To = end.ToString("yyyy-MM-dd");
             ViewBag.IncludeCompleted = includeCompleted;
             ViewBag.Today = DateTime.Today.ToString("yyyy-MM-dd");
+            await SetReportableViewBag(id, cancellationToken);
 
             return View(plan);
         }
@@ -165,6 +172,7 @@ public class BrigadePlansController : Controller
             };
 
             ViewBag.Date = day.ToString("yyyy-MM-dd");
+            await SetReportableViewBag(null, cancellationToken);
             return View(model);
         }
         catch (Exception ex)
@@ -187,6 +195,7 @@ public class BrigadePlansController : Controller
                 id, DateTime.Today, DateTime.Today, includeCompleted: false, cancellationToken);
 
             ViewBag.Today = DateTime.Today.ToString("yyyy-MM-dd");
+            await SetReportableViewBag(id, cancellationToken);
             return View(plan);
         }
         catch (KeyNotFoundException ex)
@@ -214,6 +223,12 @@ public class BrigadePlansController : Controller
         string? returnUrl,
         CancellationToken cancellationToken)
     {
+        if (!await HasBrigadeAccessAsync(planId, operationId, cancellationToken))
+        {
+            TempData["Error"] = "Нет права фиксировать сдачу по этой бригаде";
+            return Forbid();
+        }
+
         try
         {
             var userId = _userManager.GetUserId(User) ?? string.Empty;
@@ -245,6 +260,12 @@ public class BrigadePlansController : Controller
         string? returnUrl,
         CancellationToken cancellationToken)
     {
+        if (!await HasBrigadeAccessAsync(planId, operationId, cancellationToken))
+        {
+            TempData["Error"] = "Нет права изменять выработку по этой бригаде";
+            return Forbid();
+        }
+
         try
         {
             var userId = _userManager.GetUserId(User) ?? string.Empty;
@@ -272,6 +293,12 @@ public class BrigadePlansController : Controller
         string? returnUrl,
         CancellationToken cancellationToken)
     {
+        if (!await HasBrigadeAccessAsync(planId, operationId, cancellationToken))
+        {
+            TempData["Error"] = "Нет права изменять выработку по этой бригаде";
+            return Forbid();
+        }
+
         try
         {
             var userId = _userManager.GetUserId(User) ?? string.Empty;
@@ -298,6 +325,12 @@ public class BrigadePlansController : Controller
         string? returnUrl,
         CancellationToken cancellationToken)
     {
+        if (!await HasBrigadeAccessAsync(planId, operationId, cancellationToken))
+        {
+            TempData["Error"] = "Нет права сдавать продукцию по этой бригаде";
+            return Forbid();
+        }
+
         try
         {
             var userId = _userManager.GetUserId(User) ?? string.Empty;
@@ -325,6 +358,12 @@ public class BrigadePlansController : Controller
         string? returnUrl,
         CancellationToken cancellationToken)
     {
+        if (!await HasBrigadeAccessAsync(planId, operationId, cancellationToken))
+        {
+            TempData["Error"] = "Нет права сдавать продукцию по этой бригаде";
+            return Forbid();
+        }
+
         try
         {
             var userId = _userManager.GetUserId(User) ?? string.Empty;
@@ -351,6 +390,60 @@ public class BrigadePlansController : Controller
             return Redirect(returnUrl);
 
         return RedirectToAction(nameof(Index));
+    }
+
+    /// <summary>
+    /// Есть ли у пользователя право CanReportProgress на бригаду операции.
+    /// </summary>
+    private async Task<bool> HasBrigadeAccessAsync(int planId, int operationId, CancellationToken cancellationToken)
+    {
+        var userId = _userManager.GetUserId(User);
+        if (string.IsNullOrEmpty(userId) || !Guid.TryParse(userId, out var userGuid))
+            return false;
+
+        var brigadeId = await ResolveBrigadeIdAsync(planId, operationId, cancellationToken);
+        if (!brigadeId.HasValue)
+            return false; // операция не найдена — права нет
+
+        return await _permissionService.CanAccessBrigadeAsync(
+            userGuid, PermissionService.CanReportProgressPermission, brigadeId.Value, cancellationToken);
+    }
+
+    private async Task<int?> ResolveBrigadeIdAsync(int planId, int operationId, CancellationToken cancellationToken)
+    {
+        try
+        {
+            var plan = await _planService.GetByIdAsync(planId, cancellationToken);
+            var operation = plan?.Items
+                .SelectMany(i => i.PlannedOperations)
+                .FirstOrDefault(o => o.Id == operationId);
+            return operation?.BrigadeId;
+        }
+        catch
+        {
+            return null;
+        }
+    }
+
+    /// <summary>
+    /// ViewBag для вьюх: какие бригады пользователь может фиксировать.
+    /// CanReportAll = true — все; иначе ReportableBrigadeIds — список бригад.
+    /// </summary>
+    private async Task SetReportableViewBag(int? brigadeId, CancellationToken cancellationToken)
+    {
+        var userId = _userManager.GetUserId(User);
+        List<int>? accessible = null;
+        if (!string.IsNullOrEmpty(userId) && Guid.TryParse(userId, out var userGuid))
+        {
+            accessible = await _permissionService.GetAccessibleBrigadeIdsAsync(
+                userGuid, PermissionService.CanReportProgressPermission, cancellationToken);
+        }
+
+        ViewBag.CanReportAll = accessible == null;
+        ViewBag.ReportableBrigadeIds = accessible;
+
+        if (brigadeId.HasValue)
+            ViewBag.CanReportThisBrigade = accessible == null || accessible.Contains(brigadeId.Value);
     }
 
     private static (DateTime Start, DateTime End) ResolvePeriod(DateTime? from, DateTime? to)

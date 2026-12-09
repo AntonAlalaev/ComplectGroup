@@ -7,6 +7,7 @@
     var includeCompleted = ViewBag.IncludeCompleted is bool b && b;
     var returnUrl = Context.Request.Path + Context.Request.QueryString;
     var loadClass = Model.PlanLoadPercent > 100 ? "text-danger" : (Model.PlanLoadPercent >= 80 ? "text-warning" : "text-success");
+    var canReport = (bool)(ViewBag.CanReportThisBrigade ?? true);
 }
 
 <div class="container-fluid mt-4">
@@ -225,6 +226,8 @@
                                                                 Дождитесь передачи с предыдущего передела.
                                                             </div>
                                                         }
+                                                        @if (canReport)
+                                                        {
                                                         <form method="post" asp-action="AddProgress" class="row g-2">
                                                             @Html.AntiForgeryToken()
                                                             <input type="hidden" name="planId" value="@op.PlanId" />
@@ -252,6 +255,11 @@
                                                                 <button type="submit" class="btn btn-sm btn-success">+ Внести выработку</button>
                                                             </div>
                                                         </form>
+                                                        }
+                                                        else
+                                                        {
+                                                            <div class="text-muted small">Ввод выработки недоступен: нет права на эту бригаду.</div>
+                                                        }
                                                     </div>
                                                     <div class="col-lg-7">
                                                         <div class="fw-semibold mb-2">Дневные записи</div>
@@ -278,6 +286,8 @@
                                                                         {
                                                                             <tr>
                                                                                 <td colspan="6" class="p-1">
+                                                                                    @if (canReport)
+                                                                                    {
                                                                                     <form method="post" asp-action="UpdateProgress"
                                                                                           class="row g-1 align-items-center">
                                                                                         @Html.AntiForgeryToken()
@@ -314,10 +324,25 @@
                                                                                                     title="Сохранить изменения">💾</button>
                                                                                         </div>
                                                                                     </form>
+                                                                                    }
+                                                                                    else
+                                                                                    {
+                                                                                    <div class="row g-1 align-items-center">
+                                                                                        <div class="col-2">@e.EntryDate.ToString("dd.MM.yyyy")</div>
+                                                                                        <div class="col-1">@e.Quantity</div>
+                                                                                        <div class="col-1">@e.Hours.ToString("0.##")</div>
+                                                                                        <div class="col-3">@e.Notes</div>
+                                                                                        <div class="col-5 text-muted small text-truncate" title="@e.UserId">
+                                                                                            @(string.IsNullOrWhiteSpace(e.UserId) ? "—" : e.UserId)
+                                                                                        </div>
+                                                                                    </div>
+                                                                                    }
                                                                                 </td>
                                                                             </tr>
                                                                             <tr>
                                                                                 <td colspan="6" class="border-0 pt-0">
+                                                                                    @if (canReport)
+                                                                                    {
                                                                                     <form method="post" asp-action="DeleteProgress"
                                                                                           class="d-flex gap-1 justify-content-end"
                                                                                           onsubmit="return confirm('Удалить запись выработки от @e.EntryDate.ToString("dd.MM.yyyy")? Остатки склада будут скорректированы.');">
@@ -330,6 +355,7 @@
                                                                                                class="form-control form-control-sm" style="max-width:220px;" />
                                                                                         <button type="submit" class="btn btn-sm btn-outline-danger">Удалить</button>
                                                                                     </form>
+                                                                                    }
                                                                                 </td>
                                                                             </tr>
                                                                         }
@@ -343,7 +369,7 @@
                                                         <div class="col-12">
                                                             <div class="border-top pt-2">
                                                                 <div class="fw-semibold mb-1">Сдача на склад готовой продукции</div>
-                                                                @if (op.StockQuantity > 0)
+                                                                @if (op.StockQuantity > 0 && canReport)
                                                                 {
                                                                     <form method="post" asp-action="Handover" class="d-flex gap-2 align-items-end"
                                                                           onsubmit="return confirm('Сдать детали на склад готовой продукции?');">
@@ -362,13 +388,20 @@
                                                                         <span class="text-muted small">доступно @op.StockQuantity шт</span>
                                                                     </form>
                                                                 }
+                                                                else if (op.StockQuantity > 0)
+                                                                {
+                                                                    <div class="text-muted small">
+                                                                        На складе бригады есть готовые детали для сдачи, но ввод недоступен:
+                                                                        нет права на эту бригаду.
+                                                                    </div>
+                                                                }
                                                                 else
                                                                 {
                                                                     <div class="text-muted small">
                                                                         На складе бригады нет готовых деталей для сдачи.
                                                                     </div>
                                                                 }
-                                                                @if (op.HandedOverQuantity > 0)
+                                                                @if (op.HandedOverQuantity > 0 && canReport)
                                                                 {
                                                                     <div class="fw-semibold mb-1 mt-3">↩ Корректировка сдачи — возврат со склада ГП</div>
                                                                     <form method="post" asp-action="ReturnFromWarehouse" class="d-flex gap-2 align-items-end"

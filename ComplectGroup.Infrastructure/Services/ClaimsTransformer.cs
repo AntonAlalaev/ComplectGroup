@@ -1,20 +1,31 @@
+using ComplectGroup.Infrastructure.Data;
 using ComplectGroup.Infrastructure.Identity;
+using Microsoft.AspNetCore.Authentication;
 using Microsoft.AspNetCore.Identity;
 using System.Security.Claims;
-using Microsoft.AspNetCore.Authentication;
+using Microsoft.EntityFrameworkCore;
 
 namespace ComplectGroup.Infrastructure.Services;
 
 /// <summary>
-/// Преобразователь claims - добавляет права пользователя при каждой аутентификации
+/// Преобразователь claims - добавляет права пользователя при каждой аутентификации:
+/// legacy Permission-claims, «плоские» гранты из UserPermissionGrants
+/// и (для роли Administrator) все права каталога.
 /// </summary>
 public class ClaimsTransformer : IClaimsTransformation
 {
     private readonly UserManager<ApplicationUser> _userManager;
+    private readonly AppDbContext _context;
+    private readonly PermissionService _permissionService;
 
-    public ClaimsTransformer(UserManager<ApplicationUser> userManager)
+    public ClaimsTransformer(
+        UserManager<ApplicationUser> userManager,
+        AppDbContext context,
+        PermissionService permissionService)
     {
         _userManager = userManager;
+        _context = context;
+        _permissionService = permissionService;
     }
 
     public async Task<ClaimsPrincipal> TransformAsync(ClaimsPrincipal principal)
@@ -25,7 +36,7 @@ public class ClaimsTransformer : IClaimsTransformation
         }
 
         var userId = _userManager.GetUserId(principal);
-        if (string.IsNullOrEmpty(userId))
+        if (string.IsNullOrEmpty(userId) || !Guid.TryParse(userId, out var userIdGuid))
         {
             return principal;
         }
@@ -45,7 +56,24 @@ public class ClaimsTransformer : IClaimsTransformation
             identity.AddClaim(claim);
         }
 
-        // Добавляем роли как claims
+        // «Плоские» гранты прав из таблицы — как Permission claims
+        // (для политик RequireClaim("Permission", ...)).
+        var flatGrants = await _context.UserPermissionGrants
+            .AsNoTracking()
+            .Where(g => g.UserId == userIdGuid && g.BrigadeId == null)
+            .Select(g => g.Permission)
+            .ToListAsync();
+
+        foreach (var permission in flatGrants)
+        {
+            var claim = new Claim("Permission", permission);
+            if (!identity.HasClaim(claim.Type, claim.Value))
+            {
+                identity.AddClaim(claim);
+            }
+        }
+
+        // Добавляем роли как claims; Administrator получает все права каталога.
         var roles = await _userManager.GetRolesAsync(user);
         foreach (var role in roles)
         {
@@ -53,6 +81,18 @@ public class ClaimsTransformer : IClaimsTransformation
             if (!identity.HasClaim(roleClaim.Type, roleClaim.Value))
             {
                 identity.AddClaim(roleClaim);
+            }
+        }
+
+        if (roles.Contains("Administrator"))
+        {
+            foreach (var permission in await _permissionService.GetAllPermissionsAsync())
+            {
+                var claim = new Claim("Permission", permission.Name);
+                if (!identity.HasClaim(claim.Type, claim.Value))
+                {
+                    identity.AddClaim(claim);
+                }
             }
         }
 
